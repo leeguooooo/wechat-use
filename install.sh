@@ -697,7 +697,10 @@ class StoppedTargetRetirement(PrebootRetirement):
             require(type(expected)is str and 0<len(expected)<=64 and all(32<=ord(c)<127 for c in expected),'retained target epoch invalid')
             require(retirement_target_exited(pid,expected,self.boot,self.executable),'original target PID still exists')
         elif role=='parent' and pid in self.approved_parents:
-            require(expected==self.approved_parents[pid],'approved parent epoch differs from original plan')
+            # ps pads single-digit days ("Dec  3"); the service process table
+            # joins lstart fields with one space. Same epoch either way.
+            approved=self.approved_parents[pid]
+            require(type(expected)is str and type(approved)is str and expected.split()==approved.split(),'approved parent epoch differs from original plan')
             retirement_process_exited(pid,expected) # also require a determinate kernel epoch/existence probe
             # The enclosing service producer rechecks the full kernel epoch/path
             # of this exact service before stopping it. Never a raw PID option.
