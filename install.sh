@@ -1135,8 +1135,13 @@ def refresh_setup_entry(root,generation,applications):
         backups=private_directory(applications/'.wechat-use-setup-backups',create=True)
         backup=backups/uuid.uuid4().hex;backup.mkdir(mode=0o700)
         plans=[];applied=[];installed_stamps={}
+        # Installs from before the rename keep both entries, which Spotlight shows
+        # as two identical "微信工具设置". Update only the preferred one and retire
+        # the legacy copy afterwards; a legacy-only install is renamed in place.
+        retired=[(p,b) for p,b in existing if p==legacy and any(q==preferred for q,_ in existing)]
+        targets=[(p,b) for p,b in existing if (p,b) not in retired]
         try:
-            for path,before in existing or [(preferred,None)]:
+            for path,before in targets or [(preferred,None)]:
                 staged=backup/path.name
                 shutil.copytree(target,staged,symlinks=False);trusted_setup_app(staged)
                 plans.append((path,before,staged))
@@ -1176,7 +1181,30 @@ def refresh_setup_entry(root,generation,applications):
                 elif kind=='new':os.rename(path/'Contents',staged/'Contents');path.rmdir()
                 else:os.rename(path,staged);os.rename(saved,path)
             raise
+        retire_legacy_setup_entry(applications,preferred,legacy,retired,targets,backup)
         return 'updated'
+
+LSREGISTER='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+def retire_legacy_setup_entry(applications,preferred,legacy,retired,targets,backup):
+    # Best effort and never fatal: the updated preferred entry already works.
+    try:
+        if retired:
+            path,before=retired[0]
+            if retirement_stamp(path.lstat())!=before:return
+            moved=backup/(legacy.name+'.retired');os.rename(path,moved)
+            subprocess.run([LSREGISTER,'-u',str(moved)],capture_output=True,timeout=20)
+            shutil.rmtree(moved,ignore_errors=True)
+        elif [p for p,_ in targets]==[legacy] and not legacy.is_symlink() and not os.path.lexists(preferred):
+            os.rename(legacy,preferred)
+            subprocess.run([LSREGISTER,'-u',str(legacy)],capture_output=True,timeout=20)
+            subprocess.run([LSREGISTER,'-f',str(preferred)],capture_output=True,timeout=20)
+        else:return
+        directory=os.open(applications,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:os.fsync(directory)
+        finally:os.close(directory)
+    except (OSError,subprocess.SubprocessError):
+        pass
 
 def apple_double(tar,member,names,listed):
     # macOS tar can store extended attributes as AppleDouble "._name" members
