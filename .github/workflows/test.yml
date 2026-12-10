@@ -13,6 +13,7 @@ jobs:
     # self-hosted: fork PRs must not run on the build Mac
     if: (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:

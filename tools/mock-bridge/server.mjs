@@ -4,6 +4,7 @@
 
 import http from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -596,6 +597,15 @@ async function main() {
   process.on('SIGTERM', stop)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) {
   main().catch(error => { console.error('[mock-bridge] ' + error.message); console.error(USAGE); process.exit(1) })
 }

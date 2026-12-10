@@ -125,4 +125,4 @@ await bridge.close()
 node --test tools/mock-bridge/test/*.test.mjs
 ```
 
-`schema.test.mjs` 用 hermes 形式启动 mock，检查推出的每条消息都符合 `contracts/sse-payload.schema.json`。校验器 [schema-validator.mjs](schema-validator.mjs) 只实现了该 schema 用到的关键字；schema 以后用了新关键字，测试会失败，需要先给校验器补上。
+`schema.test.mjs` 用 hermes 形式启动 mock，检查推出的每条消息都符合 `contracts/sse-payload.schema.json`。校验器 [schema-validator.mjs](schema-validator.mjs) 只实现了该 schema 用到的关键字。schema 以后用了新关键字，测试会失败，需要先给校验器补上。

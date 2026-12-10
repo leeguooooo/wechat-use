@@ -39,8 +39,10 @@ Authorization: Bearer <WECHAT_BRIDGE_BEARER 的值>
 | 401 | `activation_expired` | 激活已过期（[capabilities.md](../docs/capabilities.md) 写的是 402，当前实现返回 401，客户端两个都按激活问题处理） |
 | 403 | `needs_permissions` | 发送前还没完成本机权限授权 |
 | 404 | `not_found` | 路由不存在，或 `/chat/{wxid}` 找不到该会话 |
+| 409 | 多种 | `/send`：后台在提交前拒绝了这次发送 |
 | 501 | `send_capability_unavailable` 等 | 当前环境不支持这种发送 |
 | 503 | `daemon_unreachable`、`managed_wechat_missing`、`profile_api_unreachable`、`auth_check_failed` 等 | 后台不可用或激活校验失败 |
+| 503 | `send_outcome_unknown` | `/send`：请求已交给后台，但拿不到结果。不能当作没发出 |
 
 除 `GET /health` 外，路由都要求有效激活。
 
@@ -96,7 +98,7 @@ Authorization: Bearer <WECHAT_BRIDGE_BEARER 的值>
 
 `username` 就是会话 ID（下文的 `wxid`），群聊以 `@chatroom` 结尾。除 `username` 外的字段都可能是 `null`。
 
-`meta.status`：`ok` 表示正常；`windowed` 表示调用方给了时间窗口，结果只是局部；以 `possibly_stale` 开头的值表示结果可能不完整。`meta` 里的其它字段不要依赖。
+`meta.status`：`ok` 表示正常，`windowed` 表示调用方给了时间窗口、结果只是局部。以 `possibly_stale` 开头的值表示结果可能不完整。`meta` 里的其它字段不要依赖。
 
 ## GET /unread
 
@@ -180,7 +182,7 @@ event: error
 data: {"error":"daemon_unreachable","message":"..."}
 ```
 
-- `messages`：一批新消息，格式和 history 的 `{ rows, meta }` 相同，`rows` 从新到旧。bridge 大约每秒查一次，每次最多 500 条；之后的游标是这批里最大的 `create_time`。
+- `messages`：一批新消息，格式和 history 的 `{ rows, meta }` 相同，`rows` 从新到旧。bridge 大约每秒查一次，每次最多 500 条。下一次查询从这批里最大的 `create_time` 之后开始。
 - `: heartbeat`：注释帧，约 15 秒没有消息时发一次，客户端忽略即可。
 - `error`：遇到不能恢复的错误时发一次，然后关闭连接。临时错误 bridge 会重试一段时间，期间不断开。客户端断开后用最后收到的 `create_time` 作为 `since` 重连。
 - 流里包含当前账号自己发的消息（含刚通过 `/send` 发出的回显）。用 `sender_is_self` 过滤，SDK 默认已过滤。
@@ -232,8 +234,8 @@ data: {"error":"daemon_unreachable","message":"..."}
 | `submitted_unconfirmed` | 200 | 正常返回 | 已提交，未确认送达。保留 `request_id`，不要换 ID 重发 |
 | `status_unknown` | 200 | 正常返回 | 结果未知。同上，不要重发 |
 | `failed` | 200 | 正常返回 | 没有完成。也不要自动重发，先查状态 |
-| 参数、鉴权、激活、权限错误 | 4xx | 抛 `BridgeHttpError` | 请求在发送前被拒，修正后可以重新发 |
-| 后台错误 | 5xx | 抛 `BridgeHttpError` | 不能断定没有发出，按 `status_unknown` 处理 |
+| 参数、鉴权、激活、权限错误，或 409 | 4xx | 抛 `BridgeHttpError` | 请求在提交前被拒，修正后可以重新发 |
+| 后台错误，含 `send_outcome_unknown` | 5xx | 抛 `BridgeHttpError` | 不能断定没有发出，按 `status_unknown` 处理，不要重发 |
 | 网络中断、超时、空响应体、响应体不是 JSON | — | 抛 `AmbiguousSendError` | 结果未知，不要自动重试 |
 
 也就是说，`AmbiguousSendError` 只覆盖“拿不到响应”的情况。拿到了 200 响应时，SDK 不会因为 `status` 是 `status_unknown` 或 `submitted_unconfirmed` 而抛错，调用方必须自己检查 `status === 'delivered'`。
