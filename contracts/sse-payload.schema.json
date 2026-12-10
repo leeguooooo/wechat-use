@@ -1,0 +1,244 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wechat-project.local/schema/sse-payload-v1.10.28.schema.json",
+  "title": "WeChat Bridge SSE Payload v1.10.28",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "chatId",
+    "senderId",
+    "senderName",
+    "chatName",
+    "isGroup",
+    "body",
+    "hasMedia",
+    "mediaType",
+    "mediaUrls",
+    "mentionedIds",
+    "quotedParticipant",
+    "botIds",
+    "fromSelf",
+    "messageKind",
+    "timestamp",
+    "isMentioned"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string"
+    },
+    "chatId": {
+      "type": "string"
+    },
+    "senderId": {
+      "type": "string"
+    },
+    "senderName": {
+      "type": "string"
+    },
+    "chatName": {
+      "type": "string"
+    },
+    "isGroup": {
+      "type": "boolean"
+    },
+    "body": {
+      "type": "string"
+    },
+    "hasMedia": {
+      "type": "boolean"
+    },
+    "mediaType": {
+      "type": "string"
+    },
+    "mediaUrls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mentionedIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quotedParticipant": {
+      "type": "string"
+    },
+    "botIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fromSelf": {
+      "type": "boolean"
+    },
+    "messageKind": {
+      "type": "string",
+      "enum": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "contact",
+        "emoticon",
+        "location",
+        "url",
+        "attachment",
+        "mini_program",
+        "chat_history",
+        "transfer",
+        "red_envelope",
+        "recalled",
+        "system",
+        "unknown"
+      ]
+    },
+    "urlLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description",
+        "url",
+        "thumbUrl"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "thumbUrl": {
+          "type": "string"
+        }
+      }
+    },
+    "miniProgram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description",
+        "appId",
+        "username",
+        "pagePath",
+        "thumbUrl"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "appId": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "pagePath": {
+          "type": "string"
+        },
+        "thumbUrl": {
+          "type": "string"
+        }
+      }
+    },
+    "refer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "svrId",
+        "fromUser",
+        "chatUser",
+        "displayName",
+        "content"
+      ],
+      "properties": {
+        "svrId": {
+          "type": "string"
+        },
+        "fromUser": {
+          "type": "string"
+        },
+        "chatUser": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      }
+    },
+    "recall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "replacedMsgId",
+        "text"
+      ],
+      "properties": {
+        "replacedMsgId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "aesKey",
+        "md5",
+        "cdnUrl",
+        "cdnThumbUrl",
+        "length",
+        "durationSeconds",
+        "localPath"
+      ],
+      "properties": {
+        "aesKey": {
+          "type": "string"
+        },
+        "md5": {
+          "type": "string"
+        },
+        "cdnUrl": {
+          "type": "string"
+        },
+        "cdnThumbUrl": {
+          "type": "string"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "localPath": {
+          "type": "string"
+        }
+      }
+    },
+    "timestamp": {
+      "type": "integer"
+    },
+    "isMentioned": {
+      "type": "boolean"
+    }
+  }
+}
