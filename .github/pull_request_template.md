@@ -16,4 +16,4 @@ node --experimental-vm-modules --test sdk/node/bridge.test.mjs examples/lib/*.te
 
 ## 贡献者授权
 
-- [ ] 我已阅读仓库根目录 CONTRIBUTING.md 中的“贡献者授权”，确认本 PR 的内容是我的原创或我有权提交，并同意按其中条款授权
+第一次提交需要签署 [CLA](https://github.com/leeguooooo/wechat-use/blob/main/CLA.md)：在本 PR 下评论「我已阅读 CLA 并同意签署」。

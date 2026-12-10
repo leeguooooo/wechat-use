@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://wechat-project.local/schema/sse-payload-v1.10.28.schema.json",
+  "$id": "https://github.com/leeguooooo/wechat-use/blob/main/contracts/sse-payload.schema.json",
   "title": "WeChat Bridge SSE Payload v1.10.28",
   "type": "object",
   "additionalProperties": false,
