@@ -323,7 +323,12 @@ export function createMockBridge({
       mentions = Array.isArray(body.mentions) ? body.mentions : []
       replyTo = body.replyTo
       validateSend(wxid, text, imagePath, filePath, mentions, requestId, 'chatId')
-      checkAccount(body.expectedAccount ?? body.expected_account)
+      try {
+        checkAccount(body.expectedAccount ?? body.expected_account)
+      } catch (err) {
+        // hermes：校验通过后、提交前的拒绝用 success:false 结构返回，和真实 bridge 一致
+        return { kind: 'json', status: err.status, body: { submitted: null, retryable: false, success: false, error: err.code, message: err.message } }
+      }
       if (typeof replyTo === 'string' && replyTo.trim()) {
         return { kind: 'json', status: 501, body: { retryable: false, success: false, error: 'reply_not_supported', message: 'reply-to is not supported' } }
       }

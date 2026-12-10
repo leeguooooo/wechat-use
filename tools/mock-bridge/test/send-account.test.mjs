@@ -16,3 +16,15 @@ test('expected_account 不一致时返回 400，不记录发送', async () => {
     await bridge.close()
   }
 })
+
+test('hermes：expectedAccount 不一致时返回 400 和 success:false 结构', async () => {
+  const bridge = await startMock({ shape: 'hermes' })
+  try {
+    const wrong = await postJson(bridge.url + '/send', { chatId: 'wxid_mock_alice', message: 'x', expectedAccount: 'wxid_mock_other' })
+    assert.equal(wrong.status, 400)
+    assert.deepEqual(wrong.body, { submitted: null, retryable: false, success: false, error: 'bad_request', message: 'expected_account does not match the current account' })
+    assert.deepEqual((await getJson(bridge.url + '/__mock/sent')).body.sent, [])
+  } finally {
+    await bridge.close()
+  }
+})
