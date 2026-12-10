@@ -184,7 +184,7 @@ data: {"error":"daemon_unreachable","message":"..."}
 
 - `messages`：一批新消息，格式和 history 的 `{ rows, meta }` 相同，`rows` 从新到旧。bridge 大约每秒查一次，每次最多 500 条。下一次查询从这批里最大的 `create_time` 之后开始。
 - `: heartbeat`：注释帧，约 15 秒没有消息时发一次，客户端忽略即可。
-- `error`：遇到不能恢复的错误时发一次，然后关闭连接。临时错误 bridge 会重试一段时间，期间不断开。客户端断开后用最后收到的 `create_time` 作为 `since` 重连。
+- `error`：遇到不能恢复的错误时发一次，然后关闭连接。临时错误 bridge 会重试一段时间，期间不断开。客户端断开后，用已收到消息里最大的 `create_time` 作为 `since` 重连（批内从新到旧，最后一条不是最大的）。
 - 流里包含当前账号自己发的消息（含刚通过 `/send` 发出的回显）。用 `sender_is_self` 过滤，SDK 默认已过滤。
 - 环境变量 `WECHAT_BRIDGE_GROUP_MENTION_ONLY=1` 只对 hermes 形式生效，见下文。
 
@@ -203,7 +203,7 @@ data: {"error":"daemon_unreachable","message":"..."}
 
 未知字段被忽略。注意 SDK `sendText(wxid, text, { mention })` 发出的字段名是 `mention`，bridge 不读它，目前 @ 只能直接用 `mentions`。
 
-无论发送结果如何，只要请求通过了校验，HTTP 状态都是 200，结果看 `status`：
+提交流程走完时（不管结果是送达、未确认还是失败），HTTP 状态是 200，结果看 `status`。提交前被拒返回 4xx；后台故障返回 5xx，其中 503 `send_outcome_unknown` 表示可能已经提交，不能当作没发出，见下文错误码一节：
 
 ```json
 {
@@ -255,4 +255,4 @@ data: {"error":"daemon_unreachable","message":"..."}
 
 `sdk/node/bridge.mjs` 目前只按 native 形式解析 SSE：连 hermes 形式的 bridge 时，每次会把整个数组当成一条消息交出来，自己发的消息也过滤不掉。
 
-当前实现比 schema 新：`media` 里可能多出 `imageRef`、`fileRef`、`videoRef`、`downloadUrl`、`localPathStatus`，`messageKind` 可能出现 `file`。严格按 schema 校验的客户端暂时要放宽这两处。
+`media` 里的 `imageRef`、`fileRef`、`videoRef`、`downloadUrl`、`localPathStatus` 是可选字段，只在有可下载的引用时出现。三个 `*Ref` 是不透明对象，原样交回 bridge 即可，不要依赖其内部字段。文件消息的 `messageKind` 是 `file`，旧记录里的 `attachment` 会被归为 `file`。

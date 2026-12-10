@@ -87,6 +87,7 @@
         "location",
         "url",
         "attachment",
+        "file",
         "mini_program",
         "chat_history",
         "transfer",
@@ -230,6 +231,21 @@
           "minimum": 0
         },
         "localPath": {
+          "type": "string"
+        },
+        "imageRef": {
+          "type": "object"
+        },
+        "fileRef": {
+          "type": "object"
+        },
+        "videoRef": {
+          "type": "object"
+        },
+        "downloadUrl": {
+          "type": "string"
+        },
+        "localPathStatus": {
           "type": "string"
         }
       }

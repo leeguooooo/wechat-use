@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { getJson, postJson, startMock } from './helpers.mjs'
+
+test('expected_account 不一致时返回 400，不记录发送', async () => {
+  const bridge = await startMock()
+  try {
+    const wrong = await postJson(bridge.url + '/send', { wxid: 'wxid_mock_alice', text: 'x', expected_account: 'wxid_mock_other' })
+    assert.equal(wrong.status, 400)
+    assert.deepEqual((await getJson(bridge.url + '/__mock/sent')).body.sent, [])
+    const ok = await postJson(bridge.url + '/send', { wxid: 'wxid_mock_alice', text: 'x', expected_account: 'wxid_mock_self' })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.status, 'delivered')
+  } finally {
+    await bridge.close()
+  }
+})

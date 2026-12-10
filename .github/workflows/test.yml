@@ -1,4 +1,4 @@
-# Forks (repository owner other than leeguooooo) always run on GitHub-hosted runners: the build Mac is not theirs.
+# Forks of the repository, and PRs from forks, always run on GitHub-hosted runners: the build Mac is not theirs.
 name: Node tests
 # Runners: the self-hosted `build` Mac by default; set the repository variable USE_HOSTED_RUNNERS=true
 # to go back to GitHub-hosted runners.
@@ -10,9 +10,8 @@ permissions:
   contents: read
 jobs:
   node:
-    # self-hosted: fork PRs must not run on the build Mac
-    if: (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
+    # fork PRs never run on the build Mac: they go to GitHub-hosted runners
+    runs-on: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
     timeout-minutes: 5
     strategy:
       fail-fast: false

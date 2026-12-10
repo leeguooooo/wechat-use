@@ -272,6 +272,10 @@ export function createMockBridge({
     }
   }
 
+  function checkAccount(expected) {
+    if (expected != null && String(expected) !== fixtures.SELF_WXID) throw badRequest('expected_account does not match the current account')
+  }
+
   function pickMode(wxid) {
     if (sendModeOverride) {
       const mode = sendModeOverride.mode
@@ -308,6 +312,7 @@ export function createMockBridge({
       requestId = body.request_id ?? body.requestId
       mentions = Array.isArray(body.mentions) ? body.mentions : []
       validateSend(wxid, text, imagePath, filePath, mentions, requestId, 'wxid')
+      checkAccount(body.expected_account ?? body.expectedAccount)
     } else {
       if (typeof body.chatId !== 'string') throw badRequest('invalid JSON body: missing field chatId')
       wxid = body.chatId
@@ -318,6 +323,7 @@ export function createMockBridge({
       mentions = Array.isArray(body.mentions) ? body.mentions : []
       replyTo = body.replyTo
       validateSend(wxid, text, imagePath, filePath, mentions, requestId, 'chatId')
+      checkAccount(body.expectedAccount ?? body.expected_account)
       if (typeof replyTo === 'string' && replyTo.trim()) {
         return { kind: 'json', status: 501, body: { retryable: false, success: false, error: 'reply_not_supported', message: 'reply-to is not supported' } }
       }
@@ -367,6 +373,7 @@ export function createMockBridge({
 
   function startStream(req, res, since) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'close' })
+    res.flushHeaders()
     let cursor = since
     const stream = {
       push(batch) {

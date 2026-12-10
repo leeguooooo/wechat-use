@@ -32,15 +32,17 @@ test('校验器能拒绝不合规的 payload', async () => {
       createTime: 1, mentionedIds: [], isMentioned: false, media: { cdnUrl: 'https://cdn.example.invalid/a.jpg', length: 1 },
     })
     assertValid(good)
+    assertValid({ ...good, messageKind: 'file', media: { ...good.media, fileRef: {}, downloadUrl: '/file?mock=1', localPathStatus: 'missing' } })
     const cases = {
       额外字段: { ...good, extra: 1 },
       缺必填: (({ chatId, ...rest }) => rest)(good),
-      enum: { ...good, messageKind: 'file' },
+      enum: { ...good, messageKind: 'not_a_kind' },
       integer: { ...good, timestamp: 1.5 },
       数组元素类型: { ...good, mediaUrls: [1] },
       布尔类型: { ...good, isGroup: 'false' },
       minimum: { ...good, media: { ...good.media, length: -1 } },
-      嵌套额外字段: { ...good, media: { ...good.media, imageRef: {} } },
+      嵌套额外字段: { ...good, media: { ...good.media, bogus: 1 } },
+      引用类型: { ...good, media: { ...good.media, imageRef: 'x' } },
       嵌套缺必填: { ...good, urlLink: { title: 't', description: '', url: '' } },
     }
     for (const [name, payload] of Object.entries(cases)) {

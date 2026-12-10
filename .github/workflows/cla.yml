@@ -23,7 +23,7 @@ jobs:
           path-to-signatures: signatures/version1/cla.json
           path-to-document: https://github.com/leeguooooo/wechat-use/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: leeguooooo,dependabot[bot],github-actions[bot],bot*
+          allowlist: leeguooooo,dependabot[bot],github-actions[bot]
           custom-pr-sign-comment: 我已阅读 CLA 并同意签署
           custom-notsigned-prcomment: '感谢贡献。合并前请先阅读 [贡献者授权协议](https://github.com/leeguooooo/wechat-use/blob/main/CLA.md)，同意的话在本 PR 下评论下面这句（每个账号只需签一次）：'
           custom-allsigned-prcomment: 所有贡献者都已签署 CLA。
