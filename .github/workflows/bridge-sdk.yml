@@ -1,0 +1,32 @@
+name: Bridge SDK release
+on:
+  push:
+    tags: ['bridge-sdk-v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'leeguooooo/wechat-use'
+    runs-on: [self-hosted, build]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: node --experimental-vm-modules --test --test-concurrency=1 sdk/node/bridge.test.mjs examples/lib/*.test.mjs tools/mock-bridge/test/*.test.mjs
+      - run: cd sdk/python && python3 -m unittest -v
+      - name: Publish a separate SDK archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="$GITHUB_REF_NAME"
+          test "$tag" = "bridge-sdk-v$(node -p 'require("./sdk/node/package.json").version')"
+          file="$tag.tar.gz"
+          git archive --format=tar.gz --prefix="$tag/" -o "$file" HEAD sdk/node sdk/python tools/mock-bridge contracts examples/06-bridge-echo-bot LICENSE
+          shasum -a 256 "$file" > "$file.sha256"
+          shasum -a 256 -c "$file.sha256"
+          gh release create "$tag" --verify-tag --latest=false --title "$tag" --notes "Node and Python HTTP clients, mock bridge and echo example. SDK only. The native WeChat CLI is unchanged." "$file" "$file.sha256"

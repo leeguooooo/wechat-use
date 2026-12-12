@@ -1,6 +1,6 @@
 {
   "name": "@wechat-use/client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Wechaty Puppet client for the wechat-use gateway",
   "type": "module",
   "main": "index.mjs",

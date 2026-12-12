@@ -26,3 +26,15 @@ jobs:
           node-version: ${{ matrix.node }}
       # Zero-dependency tests: no npm install, no secrets.
       - run: node --experimental-vm-modules --test sdk/node/bridge.test.mjs examples/lib/*.test.mjs tools/mock-bridge/test/*.test.mjs
+
+  python:
+    runs-on: ${{ (github.repository_owner != 'leeguooooo' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: cd sdk/python && python3 -m unittest -v

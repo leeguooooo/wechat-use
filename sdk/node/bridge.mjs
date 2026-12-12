@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 const DEFAULT_BASE_URL = 'http://127.0.0.1:18400'
 
 export class WechatUseBridgeError extends Error {
@@ -63,6 +65,7 @@ async function* decodeSse(body) {
     for (const line of block.split('\n')) {
       if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
     }
+    if (/^event: *error *$/m.test(block)) throw new WechatUseBridgeError(data.join('\n') || 'bridge stream error')
     if (!data.length) return
     const raw = data.join('\n')
     if (!raw || raw === '[DONE]') return
@@ -111,24 +114,66 @@ export class WechatUseBridgeClient {
     return headers
   }
 
+  async _read(path, params, signal) {
+    const url = new URL(this.baseUrl + path)
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) url.searchParams.set(key, String(value))
+    }
+    const res = await this.fetchImpl(url, { headers: this._headers({ Accept: 'application/json' }), signal })
+    if (!res.ok) throw new BridgeHttpError(res.status, (await readResponseText(res)).slice(0, 1024))
+    return res.json()
+  }
+
+  listChats({ limit, types, signal } = {}) {
+    return this._read('/chats', { limit, types }, signal)
+  }
+
+  listUnread({ signal } = {}) {
+    return this._read('/unread', {}, signal)
+  }
+
+  listContacts({ query, limit, signal } = {}) {
+    return this._read('/contacts', { query, limit }, signal)
+  }
+
+  resolve(hint, { limit, signal } = {}) {
+    if (hint && typeof hint === 'object') ({ hint, limit, signal } = hint)
+    return this._read('/resolve', { hint, limit }, signal)
+  }
+
+  history(wxid, { since, until, limit, signal } = {}) {
+    if (!wxid || typeof wxid !== 'string') throw new TypeError('wxid is required')
+    return this._read('/chat/' + encodeURIComponent(wxid) + '/history', { since, until, limit }, signal)
+  }
+
   /**
    * Send one text message through POST /send.
    *
    * Network/abort failures and undecodable successful responses are surfaced as
    * AmbiguousSendError so an agent cannot accidentally duplicate a real send.
    */
-  async sendText(wxid, text, { mention, signal } = {}) {
+  async sendText(wxid, text, { mention, mentions, signal } = {}) {
     const target = String(wxid || '').trim()
     if (!target) throw new TypeError('wxid is required')
     if (typeof text !== 'string' || !text.length) throw new TypeError('text is required')
 
     const payload = { wxid: target, text }
-    if (mention !== undefined) payload.mention = mention
+    if (mention !== undefined) {
+      if (mentions !== undefined) throw new TypeError('supply only mentions')
+      mentions = typeof mention === 'string' ? [mention] : mention
+    }
+    if (mentions !== undefined) {
+      if (!Array.isArray(mentions) || mentions.some(id => typeof id !== 'string' || !id.trim())) {
+        throw new TypeError('mentions must be a string array')
+      }
+      payload.mentions = mentions
+    }
 
     let response
     try {
       response = await this.fetchImpl(`${this.baseUrl}/send`, {
         method: 'POST',
+        redirect: 'manual',
         headers: this._headers({
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -170,31 +215,41 @@ export class WechatUseBridgeClient {
   async *streamMessages({
     since = Math.floor(Date.now() / 1000),
     includeSelf = false,
+    reconnect = false,
     signal,
   } = {}) {
     if (!Number.isFinite(since) || since < 0) throw new TypeError('since must be a non-negative epoch value')
 
-    const url = new URL(`${this.baseUrl}/messages/stream`)
-    url.searchParams.set('since', String(Math.floor(since)))
-
-    const response = await this.fetchImpl(url, {
-      headers: this._headers({ Accept: 'text/event-stream' }),
-      signal,
-    })
-    if (!response.ok) {
-      const raw = await readResponseText(response)
-      throw new BridgeHttpError(response.status, raw.slice(0, 1024))
-    }
-
-    for await (const event of decodeSse(response.body)) {
-      // The native bridge emits batches ({ meta, rows: [...] }); older bridges
-      // emit one message per event. Normalize to one yielded message per row.
-      const messages = Array.isArray(event?.rows) ? event.rows : [event]
-      for (const message of messages) {
-        if (!includeSelf && isSelfMessage(message)) continue
-        yield message
+    const url = new URL(this.baseUrl + '/messages/stream')
+    let cursor = Math.floor(since)
+    let wait = 250
+    do {
+      signal?.throwIfAborted()
+      url.searchParams.set('since', String(cursor))
+      try {
+        const response = await this.fetchImpl(url, {
+          headers: this._headers({ Accept: 'text/event-stream' }), signal,
+        })
+        if (!response.ok) throw new BridgeHttpError(response.status, (await readResponseText(response)).slice(0, 1024))
+        for await (const event of decodeSse(response.body)) {
+          const messages = Array.isArray(event) ? event : Array.isArray(event?.rows) ? event.rows : [event]
+          for (const message of messages) {
+            const time = message?.create_time ?? message?.timestamp
+            if (Number.isSafeInteger(time) && time > cursor) {
+              cursor = time
+              wait = 250
+            }
+            if (includeSelf || !isSelfMessage(message)) yield message
+          }
+        }
+      } catch (error) {
+        if (!reconnect || signal?.aborted || error instanceof WechatUseBridgeError ||
+            error instanceof SyntaxError || error.name === 'AbortError') throw error
       }
-    }
+      if (!reconnect) return
+      await delay(wait, undefined, { signal })
+      wait = Math.min(wait * 2, 10000)
+    } while (true)
   }
 }
 

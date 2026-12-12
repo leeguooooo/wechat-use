@@ -188,6 +188,10 @@ data: {"error":"daemon_unreachable","message":"..."}
 - 流里包含当前账号自己发的消息（含刚通过 `/send` 发出的回显）。用 `sender_is_self` 过滤，SDK 默认已过滤。
 - 环境变量 `WECHAT_BRIDGE_GROUP_MENTION_ONLY=1` 只对 hermes 形式生效，见下文。
 
+## GET /image
+
+按 [公开取图约定](../SKILL.md) 传入 chatId、localId、serverId、md5。两个 ID 使用十进制字符串。鉴权与其它读取路由相同。成功返回图片字节。Mock 对缺失或格式错误的引用返回 400，鉴权失败返回 401，成功只返回固定 PNG。真实服务的其它错误码待确认。
+
 ## POST /send
 
 请求体（JSON）：
@@ -201,7 +205,7 @@ data: {"error":"daemon_unreachable","message":"..."}
 | `request_id` | 可选，1–128 个字母、数字或 `-_.:`。省略时 bridge 生成一个 UUID |
 | `expected_account` | 可选，期望的当前账号 ID，不一致时返回 400，不发送 |
 
-未知字段被忽略。注意 SDK `sendText(wxid, text, { mention })` 发出的字段名是 `mention`，bridge 不读它，目前 @ 只能直接用 `mentions`。
+SDK 0.2.0 起使用 mentions 字符串数组，兼容旧选项 mention。
 
 提交流程走完时（不管结果是送达、未确认还是失败），HTTP 状态是 200，结果看 `status`。提交前被拒返回 4xx；后台故障返回 5xx，其中 503 `send_outcome_unknown` 表示可能已经提交，不能当作没发出，见下文错误码一节：
 
@@ -253,6 +257,6 @@ data: {"error":"daemon_unreachable","message":"..."}
 - **`POST /typing`**：只在 hermes 形式下存在，总是返回 501 `not_supported`，不需要激活。
 - **`GET /health`**：返回 `{ "status": "connected" | "disconnected", "wechat": {...}, "queueLength": 0, "uptime": 12.5, "receive_readiness": {...} }` 等字段；后台连不上时仍是 200，`status` 为 `disconnected`。
 
-`sdk/node/bridge.mjs` 目前只按 native 形式解析 SSE：连 hermes 形式的 bridge 时，每次会把整个数组当成一条消息交出来，自己发的消息也过滤不掉。
+Node SDK 0.2.0 的 streamMessages 同时解析 native 和 hermes，按条产出，并默认过滤自己发送的消息。sendText 使用 native 请求格式。
 
 `media` 里的 `imageRef`、`fileRef`、`videoRef`、`downloadUrl`、`localPathStatus` 是可选字段，只在有可下载的引用时出现。三个 `*Ref` 是不透明对象，原样交回 bridge 即可，不要依赖其内部字段。文件消息的 `messageKind` 是 `file`，旧记录里的 `attachment` 会被归为 `file`。

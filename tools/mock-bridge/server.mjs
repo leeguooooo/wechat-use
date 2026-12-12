@@ -459,6 +459,14 @@ export function createMockBridge({
 
     if (req.method === 'GET') {
       if (path === '/health') return sendJson(res, 200, health())
+      if (path === '/image') {
+        if (!q.get('chatId')?.trim() || !/^\d+$/.test(q.get('localId')) ||
+            !/^\d+$/.test(q.get('serverId')) || !/^[a-f0-9]{32}$/i.test(q.get('md5'))) {
+          throw badRequest('expected chatId, localId, serverId and md5')
+        }
+        res.writeHead(200, { 'Content-Type': 'image/png' })
+        return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
+      }
       if (path === '/chats') {
         const limit = limitParam(q, 20)
         const types = q.has('types') ? q.get('types').split(',').map(s => s.trim()).filter(Boolean) : null

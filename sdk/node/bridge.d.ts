@@ -5,7 +5,9 @@ export interface WechatUseBridgeClientOptions {
 }
 
 export interface SendTextOptions {
-  mention?: unknown
+  mentions?: string[]
+  /** @deprecated Converted to mentions. */
+  mention?: string | string[]
   signal?: AbortSignal
 }
 
@@ -14,6 +16,7 @@ export interface StreamMessagesOptions {
   since?: number
   /** Include messages emitted by the current account. Defaults to false. */
   includeSelf?: boolean
+  reconnect?: boolean
   signal?: AbortSignal
 }
 
@@ -28,7 +31,46 @@ export class AmbiguousSendError extends WechatUseBridgeError {
   readonly ambiguous: true
 }
 
+type Page = { limit?: number; signal?: AbortSignal }
+type ChatType = 'private' | 'group' | 'official_account' | 'folded' | 'other'
+export type Rows<T> = { rows: T[]; meta: { status: string } }
+export interface Chat {
+  username: string
+  display_name: string | null
+  chat_type: ChatType | null
+  unread_count: number | null
+  summary: string | null
+  last_timestamp: number | null
+  sort_timestamp: number | null
+  last_msg_type: number | null
+}
+export interface Contact {
+  username: string
+  display_name: string
+  remark: string | null
+  nick_name: string | null
+  alias: string | null
+}
+export type Candidate = Omit<Contact, 'username'> & { wxid: string; chat_type: ChatType; last_seen_ts: number | null }
+export interface NativeMessage {
+  local_id: number
+  server_id: number | string | null
+  create_time: number
+  wxid: string
+  chat_username: string
+  sender_wxid: string | null
+  sender_is_self: boolean
+  message_content: string | null
+  message_kind: string
+  is_mentioned: boolean
+}
 export class WechatUseBridgeClient {
+  listChats(options?: Page & { types?: ChatType[] | string }): Promise<Rows<Chat>>
+  listUnread(options?: { signal?: AbortSignal }): Promise<Rows<Chat>>
+  listContacts(options?: Page & { query?: string }): Promise<Rows<Contact>>
+  resolve(hint: string, options?: Page): Promise<Rows<Candidate>>
+  resolve(options: Page & { hint: string }): Promise<Rows<Candidate>>
+  history(wxid: string, options?: Page & { since?: number; until?: number }): Promise<Rows<NativeMessage>>
   constructor(options?: WechatUseBridgeClientOptions)
   readonly baseUrl: string
   readonly bearerToken: string
