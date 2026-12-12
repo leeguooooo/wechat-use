@@ -180,3 +180,14 @@ test('sendText keeps HTTP failures distinct even when their body is unreadable',
   )
   assert.equal(calls, 1)
 })
+
+test('sendText preserves a caller ID through an ambiguous response without replay', async () => {
+  const calls = []
+  const client = new WechatUseBridgeClient({ fetchImpl: async (_, init) => {
+    calls.push(JSON.parse(init.body))
+    return new Response('null')
+  } })
+  await assert.rejects(client.sendText('mock', 'hi', { requestId: 'bad id' }), TypeError)
+  await assert.rejects(client.sendText('mock', 'hi', { requestId: 'case-122' }), AmbiguousSendError)
+  assert.deepEqual(calls, [{ wxid: 'mock', text: 'hi', request_id: 'case-122' }])
+})

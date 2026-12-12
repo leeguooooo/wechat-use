@@ -1,6 +1,7 @@
 """Standard-library client for wechat-bridge. Sending never retries."""
 import http.client
 import json
+import re
 import time
 from contextlib import contextmanager
 from urllib.parse import urlsplit
@@ -48,10 +49,14 @@ class WechatUseBridgeClient:
         finally:
             conn.close()
 
-    def send_text(self, wxid, text, mentions=None):
+    def send_text(self, wxid, text, mentions=None, *, request_id=None):
         if not isinstance(wxid, str) or not wxid.strip() or not isinstance(text, str) or not text:
             raise ValueError("wxid and text are required")
         data = {"wxid": wxid.strip(), "text": text}
+        if request_id is not None:
+            if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
+                raise ValueError("invalid request_id")
+            data["request_id"] = request_id
         if mentions is not None:
             if not isinstance(mentions, list) or not all(isinstance(x, str) and x.strip() for x in mentions):
                 raise ValueError("mentions must be a list of IDs")

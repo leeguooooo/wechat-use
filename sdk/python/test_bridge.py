@@ -28,6 +28,14 @@ class BridgeTests(unittest.TestCase):
         with urlopen(self.url + "/__mock/sent", timeout=4) as r:
             self.assertEqual(len(json.load(r)["sent"]), 3)
 
+    def test_request_id(self):
+        with self.assertRaises(ValueError):
+            self.client.send_text("wxid_mock_bob", "hi", request_id="bad id")
+        result = self.client.send_text("wxid_mock_bob", "hi", request_id="case-122")
+        self.assertEqual(result["request_id"], "case-122")
+        with urlopen(self.url + "/__mock/sent", timeout=4) as r:
+            self.assertEqual(len(json.load(r)["sent"]), 1)
+
     def test_http(self):
         with self.assertRaises(BridgeHttpError) as err:
             self.client.send_text("wxid_mock_bob", "hi")

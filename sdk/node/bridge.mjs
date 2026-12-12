@@ -152,12 +152,18 @@ export class WechatUseBridgeClient {
    * Network/abort failures and undecodable successful responses are surfaced as
    * AmbiguousSendError so an agent cannot accidentally duplicate a real send.
    */
-  async sendText(wxid, text, { mention, mentions, signal } = {}) {
+  async sendText(wxid, text, { mention, mentions, requestId, signal } = {}) {
     const target = String(wxid || '').trim()
     if (!target) throw new TypeError('wxid is required')
     if (typeof text !== 'string' || !text.length) throw new TypeError('text is required')
 
     const payload = { wxid: target, text }
+    if (requestId !== undefined) {
+      if (typeof requestId !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(requestId)) {
+        throw new TypeError('invalid requestId')
+      }
+      payload.request_id = requestId
+    }
     if (mention !== undefined) {
       if (mentions !== undefined) throw new TypeError('supply only mentions')
       mentions = typeof mention === 'string' ? [mention] : mention
@@ -196,7 +202,11 @@ export class WechatUseBridgeClient {
     try {
       // A lost or empty success body does not establish the send outcome.
       // Keep body-read failures inside the same ambiguity boundary as JSON errors.
-      return JSON.parse(await response.text())
+      const result = JSON.parse(await response.text())
+      if (!result || typeof result !== 'object' || Array.isArray(result)) {
+        throw new TypeError('expected a send result')
+      }
+      return result
     } catch (cause) {
       throw new AmbiguousSendError(
         'wechat-use accepted the send request but its response could not be decoded; do not automatically retry',

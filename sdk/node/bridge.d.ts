@@ -5,6 +5,7 @@ export interface WechatUseBridgeClientOptions {
 }
 
 export interface SendTextOptions {
+  requestId?: string
   mentions?: string[]
   /** @deprecated Converted to mentions. */
   mention?: string | string[]

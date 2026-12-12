@@ -205,6 +205,8 @@ data: {"error":"daemon_unreachable","message":"..."}
 | `request_id` | 可选，1–128 个字母、数字或 `-_.:`。省略时 bridge 生成一个 UUID |
 | `expected_account` | 可选，期望的当前账号 ID，不一致时返回 400，不发送 |
 
+SDK 0.2.1 起可在调用前自行生成并保存唯一 ID。Node 传入选项 `{ requestId }`，Python 传入关键字参数 `request_id`。即使连接断开，也可用已保存的 ID 核对回执。不要据此自动重发。
+
 SDK 0.2.0 起使用 mentions 字符串数组，兼容旧选项 mention。
 
 提交流程走完时（不管结果是送达、未确认还是失败），HTTP 状态是 200，结果看 `status`。提交前被拒返回 4xx；后台故障返回 5xx，其中 503 `send_outcome_unknown` 表示可能已经提交，不能当作没发出，见下文错误码一节：
