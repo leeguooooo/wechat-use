@@ -14,6 +14,33 @@
 
 v1.8.15+ 起，init 失败时**会在终端 inline dump 完整诊断**（`================ 诊断信息 ================`）—— 贴整段就够。
 
+## macOS 截图只看到微信背后的桌面
+
+把要检查的微信窗口显示在当前桌面。在仓库根目录用 macOS 命令行工具运行[只读检查](../examples/macos-window-sharing.swift)。
+
+```bash
+swift examples/macos-window-sharing.swift
+```
+
+脚本只读系统窗口信息，按主微信和工具专用微信分别列出窗口尺寸与共享状态。同一进程的设置窗口可以是 `1`，聊天窗口却是 `0`。尺寸相近时，可调整目标窗口大小再查一次。
+
+- **目标窗口为 `0`** 时，窗口限制共享。若截图也异常，可按下方步骤尝试重建对应的全局配置。
+- **`1` 或 `2`** 表示窗口允许只读或读写共享。截图仍异常时，可在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」核对截图工具的权限。
+- **窗口数为零或状态未知** 时，先将目标窗口切到当前桌面再查。
+
+### 备份与恢复
+
+正常运行的微信也会生成这两个文件。重建可能重置部分全局偏好。等传输完成，按 ⌘Q 退出受影响的微信，在访达按 ⇧⌘G 前往对应目录。
+
+| 微信 | 配置目录 |
+|---|---|
+| 工具专用微信 | `~/Library/Containers/com.tencent.xinWeChat419WechatUse/Data/Documents/xwechat_files/all_users/config/` |
+| 主微信 | `~/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/all_users/config/` |
+
+只将 `global_config` 和 `global_config.crc` 成对移到该副本独立的备份文件夹，重开微信后复测原窗口。需要回退时，退出该副本，把新生成的两个文件另存，再将原来的一对放回原目录。
+
+[Issue #109 的单机记录](https://github.com/leeguooooo/wechat-use/issues/109#issuecomment-7802213529)中，用户分别重建两套配置后，专用微信也恢复了登录。窗口共享值只描述窗口状态。单独遇到「版本过低」时，先用设置窗口的「修复登录兼容」，再以扫码登录结果为准。
+
 ## send 相关
 
 | 现象 | 原因 | 自救 |
