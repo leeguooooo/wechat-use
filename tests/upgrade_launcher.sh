@@ -13,7 +13,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 export HOME="$TEST_ROOT/home"
 export XDG_CACHE_HOME="$TEST_ROOT/cache"
 mkdir -p "$HOME" "$TEST_ROOT/fake-bin" "$TEST_ROOT/install"
-unset CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK GITHUB_TOKEN WECHAT_USE_BIN 2>/dev/null || true
+unset CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK GH_TOKEN GITHUB_TOKEN WECHAT_USE_BIN 2>/dev/null || true
 export PATH="$TEST_ROOT/fake-bin:$PATH"
 export FAKE_LOG="$TEST_ROOT/calls.log"
 export REPO_ROOT
@@ -39,22 +39,28 @@ exit 7
 EOF
 chmod +x "$INSTALL_DIR/wechat" "$INSTALL_DIR/wechat-use"
 
-# Fake curl: GitHub API returns $FAKE_LATEST_FILE unless FAKE_NET=down;
-# the installer URL serves a fake installer that records its environment.
+# Fake curl: GitHub API returns $FAKE_LATEST_FILE unless FAKE_NET=down; with an
+# Authorization header and FAKE_AUTH_STATUS=401/403 it fails like a stale token.
+# -w '%{http_code}' is honoured. The installer URL serves a fake installer that
+# records its environment.
 cat >"$TEST_ROOT/fake-bin/curl" <<'EOF'
 #!/usr/bin/env bash
-out="" url="" auth=""
+out="" url="" auth="" fmt=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
     -H) [[ "$2" == Authorization:* ]] && auth="$2"; shift 2 ;;
+    -w) fmt="$2"; shift 2 ;;
     --connect-timeout|--max-time|--proto|--proto-redir) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac
 done
 printf 'curl %s %s\n' "$url" "$auth" >>"$FAKE_LOG"
-[[ "${FAKE_NET:-up}" == down ]] && exit 6
+code() { [[ -z "$fmt" ]] || printf '\n%s' "$1"; }
+[[ "${FAKE_NET:-up}" == down ]] && { code 000; exit 6; }
+[[ -n "$auth" && -n "${FAKE_AUTH_STATUS:-}" ]] && { code "$FAKE_AUTH_STATUS"; exit 22; }
+trap 'code 200' EXIT
 case "$url" in
   https://api.github.com/repos/leeguooooo/wechat-use/releases/latest)
     printf '{\n  "url": "x",\n  "tag_name": "%s",\n  "prerelease": false\n}\n' "$(cat "$FAKE_LATEST_FILE")" ;;
@@ -83,7 +89,7 @@ if [[ "${FAKE_INSTALLER_NO_CHANGE:-0}" != 1 ]]; then
 fi
 INSTALLER
     ;;
-  *) exit 22 ;;
+  *) trap - EXIT; code 404; exit 22 ;;
 esac
 EOF
 # Fake launchctl: the bridge LaunchAgent is "loaded" when $FAKE_BRIDGE_FILE says so.
@@ -225,6 +231,27 @@ run upgrade --check
 echo 1.18.12 >"$FAKE_VERSION_FILE"
 GITHUB_TOKEN=tok-placeholder run upgrade --check
 grep -q 'Authorization: Bearer tok-placeholder' "$FAKE_LOG" || fail 'GITHUB_TOKEN honoured'
+: >"$FAKE_LOG"
+GH_TOKEN=gh-placeholder GITHUB_TOKEN=tok-placeholder run upgrade --check
+[[ "$(grep -c 'Authorization: Bearer gh-placeholder' "$FAKE_LOG")" == 1 && "$(api_calls)" == 1 ]] || fail "GH_TOKEN wins: $(cat "$FAKE_LOG")"
+: >"$FAKE_LOG"
+GH_TOKEN= GITHUB_TOKEN=tok-placeholder run upgrade --check
+grep -q 'Authorization: Bearer tok-placeholder' "$FAKE_LOG" || fail 'empty GH_TOKEN falls back to GITHUB_TOKEN'
+for code in 401 403; do
+  : >"$FAKE_LOG"
+  FAKE_AUTH_STATUS=$code GH_TOKEN=stale-placeholder run upgrade --check
+  [[ "$STATUS" == 0 && "$OUT" == 'wechat-use 1.18.12 -> 1.19.1' ]] || fail "$code retried anonymously: $STATUS $OUT $ERR"
+  [[ "$(api_calls)" == 2 ]] || fail "$code: one retry: $(cat "$FAKE_LOG")"
+  tail -n 1 "$FAKE_LOG" | grep -q 'Authorization' && fail "$code: retry must drop the token"
+  [[ "$OUT$ERR" != *stale-placeholder* ]] || fail 'token never printed'
+done
+: >"$FAKE_LOG"
+FAKE_AUTH_STATUS=401 GH_TOKEN=stale-placeholder run upgrade --tag v9.9.9 --check
+[[ "$STATUS" == 2 && "$ERR" == *'release v9.9.9 not found'* && "$OUT$ERR" != *stale-placeholder* ]] || fail "missing tag with stale token: $STATUS $ERR"
+: >"$FAKE_LOG"
+FAKE_NET=down GH_TOKEN=gh-placeholder run upgrade --check
+[[ "$STATUS" == 2 && "$(api_calls)" == 1 ]] || fail "network failure is not retried: $(cat "$FAKE_LOG")"
+echo 'PASS: GH_TOKEN / GITHUB_TOKEN sent; 401/403 retried once without the token'
 
 # Skill channels: plugin, git checkout (via symlink), installer-managed copy, duplicate symlink.
 mkdir -p "$HOME/.claude/plugins" "$HOME/.agents/use-family" "$HOME/.agents/skills" "$HOME/.codex/skills" "$HOME/.claude/skills"
