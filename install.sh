@@ -534,23 +534,27 @@ def retirement_target_exited(pid,expected,boot_ns=None,expected_executable=None)
         except (ValueError,OverflowError):return None
     original=canonical_epoch(expected)
     if original is None:return False
-    # Only clearly preboot targets can use this fallback. The 48-hour margin
-    # covers missing timezone information in the legacy ps wire format.
+    # Only clearly preboot targets can use this fallback. The legacy ps wire
+    # format has no timezone: reading local wall time as UTC is off by the
+    # machine's UTC offset (-12h..+14h), so the true start is at most 12h
+    # after original_ns. A 13h margin proves "earlier than" for any offset;
+    # 48h refused real PID reuse 40-56h later in UTC+8 (wechat-use#119).
     # Same-boot targets still require actual PID absence.
     import datetime
+    margin=13*60*60*1000000000
     boot_ns=retirement_boot_ns() if boot_ns is None else boot_ns
     original_ns=int(datetime.datetime(*original,tzinfo=datetime.timezone.utc).timestamp())*1000000000
     if expected_executable is not None:
         # A same-boot PID can now name an unrelated program. Require two
         # stable kernel instances, a different canonical executable AND a
-        # start more than 48h after the recorded target (timezone margin).
+        # start later than the recorded target under any UTC offset.
         # The caller still proves managed-App absence and every old binding.
         first=retirement_kernel_process(pid);second=retirement_kernel_process(pid)
         if (first is not None and first==second
-                and first[0]>original_ns+48*60*60*1000000000
+                and first[0]>original_ns+margin
                 and first[1]!=str(expected_executable)):
             return True
-    if original_ns+48*60*60*1000000000>=boot_ns:return False
+    if original_ns+margin>=boot_ns:return False
     epochs=[]
     for _ in range(2):
         result=subprocess.run(['/bin/ps','-p',str(pid),'-o','lstart='],capture_output=True,text=True,
