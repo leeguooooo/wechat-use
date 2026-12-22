@@ -31,8 +31,8 @@ wechat-use 让 Claude Code、Codex、Cursor 这类 agent 和你自己的脚本�
 
 | 你想做的事 | 怎么做 |
 | --- | --- |
-| 让 agent 翻某个群最近两天聊了什么 | `wechat-use history "项目群" -n 200`，或在 agent 里装好 skill 后直接问 |
-| 在全部聊天里找一句话 | `wechat-use search "报价单" --in "张三"` |
+| 让 agent 翻某个群最近两天聊了什么 | `wechat-use history "项目群" --since "2 days ago" -n 500`，或在 agent 里装好 skill 后直接问 |
+| 在全部聊天里找一句话 | `wechat-use search "报价单"`，加 `--in "张三"` 只搜一个会话 |
 | 消息一到就交给自己的脚本处理 | `wechat-use listen --on-message ./reply.sh` |
 | 从脚本里发一条消息 | `wechat-use send "收到" 张三`，后台发出，不抢窗口焦点 |
 | 发出后核对有没有送达 | `wechat-use send-receipt` 只读查原回执，不会重发 |
@@ -79,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/wechat-use/main/install.
 
 设置窗口复用已有的激活、登录和授权，只显示还缺的步骤：粘贴激活码、登录专用微信、确认 macOS 授权弹窗。之后后台自动初始化并检查连接。后续出问题也先运行 `wechat-use setup`。
 
-**升级**：`wechat-use upgrade`。`--check` 只查询，`--tag vX.Y.Z` 指定版本，`--rollback` 切回保留的上一版。专用微信、设置窗口或其他工具任务还在运行时，先正常退出再升级。每个版本改了什么见 [CHANGELOG](./docs/CHANGELOG.md)。
+**升级**：`wechat-use upgrade`。`--check` 只查询，`--tag vX.Y.Z` 指定版本，`--rollback` 切回保留的上一版。专用微信、设置窗口或其他工具任务还在运行时，先正常退出再升级。升级不会动已安装的 skill 和插件，它们用原来的安装方式单独更新。每个版本改了什么见 [CHANGELOG](./docs/CHANGELOG.md)。
 
 | 目标 | 文档 |
 | --- | --- |
