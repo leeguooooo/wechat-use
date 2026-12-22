@@ -25,6 +25,11 @@ def closed_failure(error):
     if type(error) is Refused and str(error)=='SDK owner/debugger activity prevents repair':
         result['reason']='sdk_activity_in_progress'
         result['user_facing_zh']='仍有工具任务运行，暂未修复后台。请先正常结束监听或其他工具任务，再重试；不要强制结束微信。'
+    elif type(error) is Refused and str(error)=='original target PID still exists':
+        # The stopped-target fallback could not prove the recorded WeChat
+        # ended: its PID is still in use by a process not proven newer.
+        result['reason']='original_target_pid_still_exists'
+        result['user_facing_zh']='暂时无法确认之前的工具微信进程已经结束（它的进程号仍被占用）。登录和数据都会保留；请稍后再点“恢复后台”，或重启电脑后再试。'
     elif type(error) is Refused and str(error)=='managed WeChat running blocks service repair':
         result['reason']='managed_wechat_running'
         result['user_facing_zh']='工具微信正在运行，暂时无法恢复后台。请在工具微信里正常退出（⌘Q），再点“恢复后台”；登录和数据都会保留，恢复后重新打开即可。'
@@ -351,6 +356,11 @@ def ownership_guard(active,allowed,names):
                     # App is open, say so instead of the preboot detail.
                     if type(fallback) is Refused and str(fallback).startswith('managed WeChat still running'):
                         raise Refused('managed WeChat running blocks service repair') from original
+                    # Report the fallback's own fixed reason, not the preboot
+                    # detail it would otherwise hide. Only this exact literal
+                    # is surfaced; other fallback errors may carry paths.
+                    if type(fallback) is Refused and str(fallback)=='original target PID still exists':
+                        raise Refused('original target PID still exists') from original
                     raise original
         held={p for p,_,_ in retired.locks} if retired else set()
         for path in lock_paths:
