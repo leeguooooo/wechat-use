@@ -4,7 +4,7 @@
 
 <h1 align="center">wechat-use</h1>
 
-<p align="center"><strong>把 macOS 上的微信变成 AI agent 能用的本地接口。</strong></p>
+<p align="center"><strong>让 AI 助手在本机查询微信消息，确认收件人后再发送。</strong></p>
 
 <p align="center">
   <a href="https://github.com/leeguooooo/wechat-use/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/wechat-use?sort=semver&filter=v*&label=release&color=07C160" alt="Release"></a>
@@ -15,13 +15,20 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a> · <a href="#接入方式">接入方式</a> · <a href="#常用命令">常用命令</a> · <a href="./docs/capabilities.md">能力矩阵</a> · <a href="./docs/troubleshooting.md">排错</a> · <a href="./docs/CHANGELOG.md">更新记录</a> · <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="#快速开始">Mac 安装</a> · <a href="#windows-x64-实验版">Windows 实验版</a> · <a href="#安全与风险">安全与风险</a> · <a href="#接入方式">接入方式</a> · <a href="#常用命令">常用命令</a> · <a href="./docs/capabilities.md">能力矩阵</a> · <a href="./docs/troubleshooting.md">排错</a> · <a href="./docs/CHANGELOG.md">更新记录</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
 wechat-use 让 Claude Code、Codex、Cursor 这类 agent 和你自己的脚本读写本机微信：查会话、联系人和聊天记录，全文搜索，实时收消息，在后台发消息。全部在本机完成，不走云端，也不用 iPad 协议。
 
+### 先确认你的微信版本
+
+| 平台 | 支持范围 | 从这里开始 |
+| --- | --- | --- |
+| macOS · Apple Silicon | 微信 4.1.9，build 268596 / 268602，独立副本可后台发送 | [准备和安装](#快速开始) |
+| Windows x64 · 实验版 | 微信 4.0.6.17 仅做过有限验收，文字发送需在前台打开目标会话 | [实验版限制和下载](#windows-x64-实验版) |
+
 > [!NOTE]
-> **专注支持微信 4.1.9**（build 268596 / 268602），仅 macOS Apple Silicon。工具使用一个**独立登录的 4.1.9 副本**，独立保存聊天数据、关闭自动更新；你的主微信照常使用和升级，聊天数据不动。使用前需要申请激活码，仅限个人研究用途。
+> Mac 版使用独立登录的 4.1.9 副本，单独保存聊天数据并关闭自动更新。主微信可以照常使用和升级。使用前需要申请激活码，仅限个人研究用途。
 
 [![观看 wechat-use 中文介绍视频](./assets/wechat-use-zh-promo-cover.jpg)](./assets/wechat-use-zh-promo.mp4)
 
