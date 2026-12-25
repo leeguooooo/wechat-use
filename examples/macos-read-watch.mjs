@@ -1,4 +1,5 @@
-// macOS CLI example. No Bridge token, message subscription or chat access.
+// macOS CLI example. No Bridge token or message subscription.
+// The read check makes the local service read one File Transfer row and discard it.
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -10,7 +11,7 @@ const interval = 15 * 60_000
 const cooldown = 6 * 60 * 60_000
 
 function cli(args) {
-  const command = process.env.WECHAT_USE_BIN || join(homedir(), '.local/bin/wechat-use')
+  const command = process.env.WECHAT_READ_WATCH_CLI || join(homedir(), '.local/bin/wechat-use')
   if (!isAbsolute(command)) throw new Error('expected absolute CLI path')
   return spawnSync(command, args, {
     encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'ignore'],
