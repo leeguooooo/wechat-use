@@ -9,7 +9,7 @@
 # same stdin/stdout/exit code). `wechat update-guard` (WeChat's own auto-update
 # lock) is a separate command and is not touched here.
 #
-# Opt out of the daily notice: CI, WECHAT_USE_NO_UPDATE_CHECK or USE_NO_UPDATE_CHECK.
+# Opt out of the daily notice: CI, WECHAT_USE_NO_UPDATE_CHECK, USE_NO_UPDATE_CHECK or USE_NO_AUTOUPDATE.
 set -u
 
 WU_NAME="wechat-use"
@@ -121,7 +121,7 @@ wu_refresh_cache() {
 }
 
 wu_update_check_disabled() {
-  [[ -n "${CI:-}" || -n "${WECHAT_USE_NO_UPDATE_CHECK:-}" || -n "${USE_NO_UPDATE_CHECK:-}" ]]
+  [[ -n "${CI:-}" || -n "${WECHAT_USE_NO_UPDATE_CHECK:-}" || -n "${USE_NO_UPDATE_CHECK:-}" || -n "${USE_NO_AUTOUPDATE:-}" ]]
 }
 
 # upgrade, --version and --help (in any position) never check or notify.
