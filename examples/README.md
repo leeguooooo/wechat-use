@@ -3,6 +3,8 @@
 实战示例：用 [`wechat-use`](https://github.com/leeguooooo/wechat-use) 暴露的
 Wechaty Puppet gRPC gateway 写 macOS 微信机器人。
 
+如果只想检查 macOS 上的读取快照，见[定时读取检查](../docs/macos-read-watch.md)。这个独立示例使用本机 CLI，无需启动网关。
+
 ## 前置
 
 1. **macOS Apple Silicon + 安装器管理的独立微信 4.1.9**
