@@ -188,6 +188,8 @@
 
 ## 未发布
 
+- `USE_NO_AUTOUPDATE=1` 也会关掉每天的新版本检查，和 `WECHAT_USE_NO_UPDATE_CHECK`、`USE_NO_UPDATE_CHECK` 一样。
+
 - `wechat-use upgrade --check` 和每日新版提示查询 GitHub 时带上 `GH_TOKEN`（其次 `GITHUB_TOKEN`），避开匿名限流；token 失效（401/403）时自动不带 token 重试一次。
 - 修复后台群消息的真实 @ 提醒；目标和提醒状态分别确认，提醒未确认时不再误报成功。
 - Bridge 返回明确的提醒确认状态；CLI 提示结果未确认时先检查送达，避免重复发送。

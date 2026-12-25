@@ -13,7 +13,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 export HOME="$TEST_ROOT/home"
 export XDG_CACHE_HOME="$TEST_ROOT/cache"
 mkdir -p "$HOME" "$TEST_ROOT/fake-bin" "$TEST_ROOT/install"
-unset CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK GH_TOKEN GITHUB_TOKEN WECHAT_USE_BIN 2>/dev/null || true
+unset CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK USE_NO_AUTOUPDATE GH_TOKEN GITHUB_TOKEN WECHAT_USE_BIN 2>/dev/null || true
 export PATH="$TEST_ROOT/fake-bin:$PATH"
 export FAKE_LOG="$TEST_ROOT/calls.log"
 export REPO_ROOT
@@ -196,7 +196,7 @@ echo 1.18.12 >"$FAKE_VERSION_FILE"
 
 # ---------- opt-outs and skipped invocations ----------
 rm -f "$CACHE"
-for var in CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK; do
+for var in CI WECHAT_USE_NO_UPDATE_CHECK USE_NO_UPDATE_CHECK USE_NO_AUTOUPDATE; do
   before=$(api_calls)
   env "$var=1" "$INSTALL_DIR/wechat-use" sessions >"$TEST_ROOT/out" 2>"$TEST_ROOT/err" || true
   [[ ! -s "$TEST_ROOT/err" && "$(api_calls)" == "$before" && ! -f "$CACHE" ]] || fail "$var must disable check and notice"
@@ -208,7 +208,7 @@ for args in '--version' '-V' '--help' '-h' 'help' 'send --help' 'update-guard -h
   run $args
   [[ -z "$ERR" && "$(api_calls)" == "$before" ]] || fail "no check/notice for: $args ($ERR)"
 done
-echo 'PASS: CI / WECHAT_USE_NO_UPDATE_CHECK / USE_NO_UPDATE_CHECK and --version/--help skip the check'
+echo 'PASS: CI / WECHAT_USE_NO_UPDATE_CHECK / USE_NO_UPDATE_CHECK / USE_NO_AUTOUPDATE and --version/--help skip the check'
 
 # update-guard is WeChat's own updater lock: passed through untouched.
 run update-guard status
