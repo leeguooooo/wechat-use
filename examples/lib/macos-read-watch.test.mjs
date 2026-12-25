@@ -141,7 +141,7 @@ test('a symlinked entry point actually runs without revealing CLI stderr', async
   const fake = join(dir, 'mock-cli')
   writeFileSync(fake, '#!/bin/sh\necho mock-private >&2\necho \'{"service":{"wechat_running":false}}\'\n', { mode: 0o700 })
   const result = spawnSync(process.execPath, [script], {
-    encoding: 'utf8', env: { ...process.env, WECHAT_USE_BIN: fake }, timeout: 5000,
+    encoding: 'utf8', env: { ...process.env, WECHAT_READ_WATCH_CLI: fake, WECHAT_USE_BIN: join(dir, 'launcher-backend') }, timeout: 5000,
   })
   assert.equal(result.status, 1)
   assert.equal(result.stdout.trim(), 'skipped')
