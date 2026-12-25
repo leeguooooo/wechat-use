@@ -49,7 +49,9 @@ swift examples/macos-window-sharing.swift
 | `激活码已过期` | 过期了 | `wechat-use auth renew` 看如何重新申请 |
 | `unsupported WeChat build` | 当前 dylib 指纹还没在 profile API 注册 | 把 `wechat-use doctor` 输出贴给 bot，几小时内会推 |
 | 首次发送较慢 | 后台准备聊天或等待送达核验 | 等待当前请求结束；保留诊断，不要并行重发 |
-| 消息结果未确认 | 可能仍在处理，或服务端确认尚未写入 | 先查看目标聊天记录；不要直接重发 |
+| 消息结果未确认（`submitted_unconfirmed` / `status_unknown`） | 消息可能已经发出，程序没能确认 | 先看目标聊天记录，再[查原回执](#查原回执)；不要重发 |
+| 回执显示 `dispatch_unavailable`，`submission_state` 是 `unknown` | 没查到最终结果，不等于没发出 | 同上，按「可能已经发出」处理 |
+| 发送超时后微信界面卡住 | 发送中途被中断，微信可能还被暂停着 | 见[发送中断后微信卡住](#发送中断后微信卡住) |
 | 用户手动给别人发消息被路由错 | v1.9.0 早期 bug | v1.9.1 已修；升级到最新版本 |
 
 ### warmup
@@ -58,7 +60,22 @@ v1.18.3 的工具专用微信 4.1.9 路径会自动准备聊天，无需手动�
 
 v1.18.4 的托管 4.1.9 路径按消息所在数据库核对账号身份，不再要求先发 3 条文件助手记录。若仍遇到该错误，请确认五个工具组件已一起升级。
 
-若微信暂停且没有其他正在执行的发送任务，可运行 `wechat-use unfreeze` 恢复当前专用微信。它不退出登录；恢复后先核对原消息是否已送达。
+### 查原回执
+
+用发送时返回的 `request_id` 和账号查询。这条命令只读，不会重发：
+
+```bash
+wechat-use send-receipt --request-id <原 request_id> --expected-account <账号> --json
+```
+
+### 发送中断后微信卡住
+
+1. 先不要运行 `unfreeze`，也不要结束 `lldb`、`debugserver` 等调试进程。发送执行到一半时强行放开，微信有崩溃的风险。
+2. 运行 `wechat-use diagnostics --summary`，保存输出。内容已脱敏，不含聊天记录。
+3. [查原回执](#查原回执)，保留 `request_id`，不要重发。
+4. 带着诊断输出提 [issue](https://github.com/leeguooooo/wechat-use/issues/new)，写明 macOS 版本和 `wechat-use --version`。
+
+`wechat-use unfreeze` 只用于没有发送任务在执行、也没有发送被中断，但微信仍处于暂停的情况。它不退出登录。1.19.44 及更早的版本不会复查结果，提示「已恢复」时微信可能仍然暂停，请以微信界面能否操作为准。
 
 ## auth / 激活
 
@@ -76,6 +93,32 @@ v1.18.4 的托管 4.1.9 路径按消息所在数据库核对账号身份，不�
 | 第一次 send 慢 5-7s | 冷启 daemon send 会话 | 后续 send 都是 ~700ms，正常 |
 | daemon 莫名退出 | WeChat 自身 quit / 系统 sleep 唤醒 | 任意 query 命令会 lazy-spawn 新 daemon，无感 |
 | `daemon ping` 失败 | wechatd 没起来或 socket 坏了 | `wechat-use daemon stop && wechat-use daemon start` |
+
+## 读取 / 搜索 / 下载
+
+| 现象 | 原因 | 自救 |
+|---|---|---|
+| `search_index_unavailable`，详情是「正在按需更新搜索索引」 | 索引还没更新完 | 稍后重试；聊天很多的账号可能一直更新不完，持续出现时附诊断提 issue |
+| `search_index_unavailable`，详情是「请检查本地数据目录」 | 后台没能打开搜索索引，等待和重试都没用 | 见[搜索一直不可用](#搜索一直不可用) |
+| 结果里有 `meta.unavailable_shards` | 有消息分片这次没读到，结果不完整 | 不要据此判断「没有这条消息」；升级到最新版再试，仍出现时附诊断提 issue |
+| 取图报 `snapshot database key unavailable` | 有消息分片缺读取密钥，1.19.44 及更早的版本会因此让整次取图失败 | 聊天记录仍可正常读取；附 `wechat-use --version` 和诊断提 issue |
+| `large_file_unsupported` | 微信新格式的大文件暂不支持后台下载 | 在专用微信里点一次下载，再运行 `wechat-use file get` |
+
+### 搜索一直不可用
+
+运行下面的命令，看后台启动时的记录：
+
+```bash
+grep "search-index" ~/.wx-rs/wechatd.log
+```
+
+看到 `no key material found`，说明搜索索引没有找到读取密钥。目前已发布的版本在用设置窗口初始化的账号上会遇到，重启后台或重新验证读取都不能解决。不需要重新初始化，也不要删除数据。
+
+在修复版发布前，可以按会话读取再自己过滤，例如：
+
+```bash
+wechat-use history "项目群" --since "7 days ago" -n 500 | grep "报价"
+```
 
 ## 语音转写(`audio` / `history` 自动转)
 
