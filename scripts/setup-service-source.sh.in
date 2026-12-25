@@ -305,7 +305,7 @@ def accounts():
     return [p for p in candidates if any((p/name).exists() for name in ['config.json','qt-navigation.lock',*lib['REGISTRIES']])]
 
 @contextlib.contextmanager
-def ownership_guard(active,allowed,names):
+def ownership_guard(active,allowed,names,allow_running_app=False):
     def quiet():
         live=process_rows();watched=set(names)|{'wechat-use','debugserver'}
         for pid,(parent,path,epoch) in live.items():
@@ -347,7 +347,8 @@ def ownership_guard(active,allowed,names):
             except Refused as original:
                 retired.close();retired=None
                 try:
-                    retired=lib['StoppedTargetRetirement']([STATE],verifiers,{pid:row[2] for pid,row in allowed.items()});retired.acquire()
+                    retired=lib['StoppedTargetRetirement']([STATE],verifiers,{pid:row[2] for pid,row in allowed.items()},
+                        allow_later_app=allow_running_app);retired.acquire()
                 except (Refused,OSError,ValueError) as fallback:
                     if retired is not None:retired.close()
                     retired=None
@@ -535,7 +536,9 @@ def repair(operation="repair"):
     config['ProgramArguments'][0]=str(bridge)
     config['EnvironmentVariables']={**env,'HOME':str(HOME),'WECHAT_TARGET_BUNDLE_ID':'com.tencent.xinWeChat419WechatUse'}
     changed=False
-    with ownership_guard(active,allowed,names) as quiet:
+    # Repair may proceed beside a managed WeChat that provably started after
+    # every retained record; pause keeps the strict stopped-App rule.
+    with ownership_guard(active,allowed,names,allow_running_app=operation=='repair') as quiet:
         require(read(SDK/'activation.json',4096)==activation,'SDK changed during service repair')
         require((read(destination) if destination.exists() else None)==before,'service plist changed')
         # Locks, all original-owner closures, SDK bytes and no debugger/App

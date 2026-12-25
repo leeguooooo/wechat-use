@@ -548,7 +548,9 @@ def retirement_target_exited(pid,expected,boot_ns=None,expected_executable=None)
         # A same-boot PID can now name an unrelated program. Require two
         # stable kernel instances, a different canonical executable AND a
         # start later than the recorded target under any UTC offset.
-        # The caller still proves managed-App absence and every old binding.
+        # The caller still proves managed-App absence (or, for service repair,
+        # that every running instance started after all retained evidence) and
+        # every old binding.
         first=retirement_kernel_process(pid);second=retirement_kernel_process(pid)
         if (first is not None and first==second
                 and first[0]>original_ns+margin
@@ -592,9 +594,18 @@ class StoppedTargetRetirement(PrebootRetirement):
                 metadata=self.remember(path)
                 if max(metadata.st_mtime_ns,metadata.st_ctime_ns)>=cutoff:return False
         return True
-    def __init__(self,state_roots,verifiers,approved_parents=None):
+    # Opt-in for service repair only (never SDK activation): a managed WeChat
+    # may keep running when the kernel proves that instance started after the
+    # last change to every retained record. A record is written while its
+    # target already runs, so such an instance cannot be any record's target.
+    # Every per-record proof (exact target/parent/owner exit, unchanged bytes,
+    # held locks, SDK/debugger quiet) still applies; any doubt refuses with
+    # the same message as an open App.
+    LATER_APP_MARGIN_NS=2000000000
+    def __init__(self,state_roots,verifiers,approved_parents=None,allow_later_app=False):
         super().__init__(state_roots,verifiers)
         self.approved_parents=approved_parents or {}
+        self.allow_later_app=allow_later_app is True
         candidates={p/'managed-wechat.json' for p in state_roots if (p/'managed-wechat.json').exists()}
         require(len(candidates)==1,'one managed target retirement selection required')
         self.managed_path=next(iter(candidates));config,_=self.read(self.managed_path)
@@ -606,14 +617,25 @@ class StoppedTargetRetirement(PrebootRetirement):
         self.app=app;self.bundle_id=config['bundle_id'];self.target_bindings=set();self.legacy_bound=set();self.request_bound=set()
         self.executable=app/'Contents/MacOS/WeChat'
         require(self.executable.is_file() and self.executable.resolve(strict=True)==self.executable,'managed retirement executable unavailable')
-        self.managed_absent()
+        # Without retained evidence loaded nothing can be proved later than it;
+        # the opt-in check runs in check(), after acquire() recorded every file.
+        if not self.allow_later_app:self.managed_absent()
+    def started_after_retained_evidence(self,pid):
+        files=getattr(self,'files',None)
+        if not files:return False
+        first=retirement_kernel_process(pid);second=retirement_kernel_process(pid)
+        if first is None or first!=second or first[1]!=str(self.executable):return False
+        newest=max(max(stamp[6],stamp[7]) for stamp in files.values())
+        return newest+self.LATER_APP_MARGIN_NS<first[0]<time.time_ns()
     def managed_absent(self):
         r=subprocess.run(['/bin/ps','-axo','pid=,comm='],capture_output=True,text=True,timeout=3)
         require(r.returncode==0 and not r.stderr and 0<len(r.stdout)<=4194304,'managed retirement process inventory unavailable')
         rows=r.stdout.splitlines();require(len(rows)<=8192,'managed retirement process bound')
         for line in rows:
             fields=line.strip().split(None,1);require(len(fields)==2 and fields[0].isdigit(),'managed retirement process format')
-            require(fields[1]!=str(self.executable),'managed WeChat still running; no same-boot retirement')
+            require(fields[1]!=str(self.executable)
+                    or (getattr(self,'allow_later_app',False) is True and self.started_after_retained_evidence(int(fields[0]))),
+                'managed WeChat still running; no same-boot retirement')
     def direct_target_binding(self,target,schema):
         if 'executable' in target:
             return target['executable']==str(self.executable) and target.get('bundle_id',self.bundle_id)==self.bundle_id
@@ -1139,8 +1161,13 @@ def refresh_setup_entry(root,generation,applications):
         backups=private_directory(applications/'.wechat-use-setup-backups',create=True)
         backup=backups/uuid.uuid4().hex;backup.mkdir(mode=0o700)
         plans=[];applied=[];installed_stamps={}
+        # Installs from before the rename keep both entries, which Spotlight shows
+        # as two identical "微信工具设置". Update only the preferred one and retire
+        # the legacy copy afterwards; a legacy-only install is renamed in place.
+        retired=[(p,b) for p,b in existing if p==legacy and any(q==preferred for q,_ in existing)]
+        targets=[(p,b) for p,b in existing if (p,b) not in retired]
         try:
-            for path,before in existing or [(preferred,None)]:
+            for path,before in targets or [(preferred,None)]:
                 staged=backup/path.name
                 shutil.copytree(target,staged,symlinks=False);trusted_setup_app(staged)
                 plans.append((path,before,staged))
@@ -1180,7 +1207,30 @@ def refresh_setup_entry(root,generation,applications):
                 elif kind=='new':os.rename(path/'Contents',staged/'Contents');path.rmdir()
                 else:os.rename(path,staged);os.rename(saved,path)
             raise
+        retire_legacy_setup_entry(applications,preferred,legacy,retired,targets,backup)
         return 'updated'
+
+LSREGISTER='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+def retire_legacy_setup_entry(applications,preferred,legacy,retired,targets,backup):
+    # Best effort and never fatal: the updated preferred entry already works.
+    try:
+        if retired:
+            path,before=retired[0]
+            if retirement_stamp(path.lstat())!=before:return
+            moved=backup/(legacy.name+'.retired');os.rename(path,moved)
+            subprocess.run([LSREGISTER,'-u',str(moved)],capture_output=True,timeout=20)
+            shutil.rmtree(moved,ignore_errors=True)
+        elif [p for p,_ in targets]==[legacy] and not legacy.is_symlink() and not os.path.lexists(preferred):
+            os.rename(legacy,preferred)
+            subprocess.run([LSREGISTER,'-u',str(legacy)],capture_output=True,timeout=20)
+            subprocess.run([LSREGISTER,'-f',str(preferred)],capture_output=True,timeout=20)
+        else:return
+        directory=os.open(applications,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:os.fsync(directory)
+        finally:os.close(directory)
+    except (OSError,subprocess.SubprocessError):
+        pass
 
 def apple_double(tar,member,names,listed):
     # macOS tar can store extended attributes as AppleDouble "._name" members
