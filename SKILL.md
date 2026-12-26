@@ -3,13 +3,13 @@ name: wechat-use
 description: "Use WeChat on macOS Apple Silicon or Windows x64: query sessions, contacts and history, listen for messages, and send authorized text. Select the host-specific backend first. Windows has a standalone experimental CLI/MCP package with no system Python requirement; macOS uses the managed WeChat 4.1.9 clone and supports HTTP Bridge/Wechaty."
 metadata:
   author: leeguooooo
-  version: "1.19.45"
+  version: "1.19.46"
   platform: macOS-arm64, Windows-x64-experimental
 ---
 
 # WechatUse — select the host platform first
 
-This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.45 is metadata; the runtime releases are independently versioned (macOS v1.19.45, Windows windows-v0.1.0).
+This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.46 is metadata; the runtime releases are independently versioned (macOS v1.19.46, Windows windows-v0.1.0).
 
 macOS v1.19.7 fixes custom icon changes with retained older task records. Close the dedicated WeChat normally before changing or restoring its icon; specific refusal reasons are preserved.
 
@@ -196,6 +196,12 @@ wechat-use send --image /absolute/path/image.png --recipient '收件人' --json
 发送前确认接收者；正常操作不激活、抬起或切换微信窗口。`submitted_unconfirmed` / `status_unknown` 不是失败，也不是送达。保留原 request ID，先查询原回执和精确历史，不换 ID 重发；发送者服务器记录不等于对方已读或接收文件字节一致。
 
 1.19.1 可在设置窗口点击“核对原请求（不重发）”，或运行 `wechat-use send-receipt --request-id ORIGINAL_ID --expected-account ORIGINAL_ACCOUNT --json`。必须沿用原请求保存的精确账号；只连接已有后台，查询失败也不启动后台或重发。
+
+1.19.46 起，`wechat-use send` 加 `--with-server-id` 可以带回刚发那条的消息号（只支持文字，最多多等 45 秒）。`--json` 的 `readback` 为 `found` 时附 `server_id_str`、`chat_id`、`create_time`；`not_found` 是还没写进本地聊天记录，`ambiguous` 是有多条同文消息分不清，`unavailable` 是读不到聊天记录。这是本地匹配，不代表对方收到，也不要据此重发。
+
+按消息号查单条：`wechat-use message SERVER_ID --json`，返回会话、发送者、本地时间和内容。`message_not_found` 是没有这条；`message_lookup_incomplete` 是较早的消息库这次没读完，稍后再查。聊天多的账号一次约 10 秒。
+
+全局搜索第一次要建索引，报 `search_index_unavailable` 时隔 30 秒再试，通常几分钟内可用。结果的 `meta.search_index_as_of` 是索引更新到的时间，最多落后约 5 分钟。
 
 1.19.4 起，`doctor --json` 的 `submission_ready` 表示当前接口可提交；`send_ready` 和 `send_delivery_verified` 不因此变为已验证。强送达未验证不会单独阻断环境自检，也不要据此重发未知请求。
 
