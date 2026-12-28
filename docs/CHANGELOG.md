@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v1.19.47
+
+- `wechat-use contacts --json` 给本机存有头像地址的联系人多输出一个 `avatar` 字段，优先小图；没有就不输出。只读本机已有数据，不带 `--json` 的输出、MCP 和 Bridge 的联系人输出不变。
+- `wechat-use contacts` 新增 `--wxid`：按 wxid 精确查，逗号分隔或重复传，一次最多 2000 个，查不到的不输出。
+
 ## v1.19.46
 
 - `wechat-use send` 新增 `--with-server-id`：发出后在本地聊天记录里找到那条，返回消息号；分不清是哪条时如实说明，不改变原来的发送状态和退出码（#142）。
