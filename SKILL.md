@@ -3,13 +3,13 @@ name: wechat-use
 description: "Use WeChat on macOS Apple Silicon or Windows x64: query sessions, contacts and history, listen for messages, and send authorized text. Select the host-specific backend first. Windows has a standalone experimental CLI/MCP package with no system Python requirement; macOS uses the managed WeChat 4.1.9 clone and supports HTTP Bridge/Wechaty."
 metadata:
   author: leeguooooo
-  version: "1.19.46"
+  version: "1.19.47"
   platform: macOS-arm64, Windows-x64-experimental
 ---
 
 # WechatUse — select the host platform first
 
-This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.46 is metadata; the runtime releases are independently versioned (macOS v1.19.46, Windows windows-v0.1.0).
+This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.47 is metadata; the runtime releases are independently versioned (macOS v1.19.47, Windows windows-v0.1.0).
 
 macOS v1.19.7 fixes custom icon changes with retained older task records. Close the dedicated WeChat normally before changing or restoring its icon; specific refusal reasons are preserved.
 
@@ -178,6 +178,7 @@ wechat-use setup
 wechat-use doctor --json
 wechat-use sessions -n 20 --json
 wechat-use contacts --query '名字' --json
+wechat-use contacts --wxid wxid_a,wxid_b --json   # 1.19.47 起：按 wxid 一次查多个（最多 2000 个）；本机存有头像地址的多一个 avatar 字段
 wechat-use history '群名或精确ID' -n 50 --json
 wechat-use search '关键词' --in '群名' --json
 wechat-use history '精确会话ID' -n 50 --json --no-images
