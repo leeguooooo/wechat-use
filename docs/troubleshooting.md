@@ -86,6 +86,12 @@ wechat-use send-receipt --request-id <原 request_id> --expected-account <账号
 | Keychain 弹框反复弹 | 没点「Always Allow」 | 第一次激活时点 Always Allow 即可永久 |
 | 没有 macOS Keychain（headless SSH） | 服务器场景 | `WECHAT_AUTH_TOKEN_ENV=wxp_tok_xxx wechat ...`（token 走环境变量不落盘） |
 
+## 本机时间与 `profile_origin_clock`
+
+| 现象 | 原因 | 自救 |
+|---|---|---|
+| 初始化或「修复登录兼容」时出现 `[profile] 签发时间晚于本机时间，等待 3 秒后复核同一份凭证。`，随后报 `profile_origin_clock` / 「本机时间不准」 | 本机时钟落后于配置服务，服务端签发的配置被误判为签发于未来 | 在「系统设置 → 通用 → 日期与时间」打开自动设置日期与时间（或手动校准到网络时间），确认本机时间准确后再重试初始化和「修复登录兼容」。不需要重装工具，也不必反复清缓存或多次应用兼容 |
+
 ## daemon / 性能
 
 | 现象 | 原因 | 自救 |
