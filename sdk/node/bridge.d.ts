@@ -1,11 +1,14 @@
 export interface WechatUseBridgeClientOptions {
   baseUrl?: string
   bearerToken?: string
+  /** Binds sends and receipt reads only. */
+  expectedAccount?: string
   fetchImpl?: typeof fetch
 }
 
 export interface SendTextOptions {
   requestId?: string
+  expectedAccount?: string
   mentions?: string[]
   /** @deprecated Converted to mentions. */
   mention?: string | string[]
@@ -76,6 +79,12 @@ export class WechatUseBridgeClient {
   constructor(options?: WechatUseBridgeClientOptions)
   readonly baseUrl: string
   readonly bearerToken: string
+  readonly expectedAccount?: string
+  sendReceipt(requestId: string, options?: { expectedAccount?: string; signal?: AbortSignal }): Promise<{
+    request_id: string
+    account_id: string
+    receipt: Record<string, unknown> | null
+  }>
   sendText(wxid: string, text: string, options?: SendTextOptions): Promise<unknown>
   streamMessages(options?: StreamMessagesOptions): AsyncGenerator<any, void, unknown>
 }

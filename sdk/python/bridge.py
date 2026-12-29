@@ -4,7 +4,7 @@ import json
 import re
 import time
 from contextlib import contextmanager
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 
 class BridgeHttpError(Exception):
@@ -19,10 +19,13 @@ class AmbiguousSendError(Exception):
 
 
 class WechatUseBridgeClient:
-    def __init__(self, base_url="http://127.0.0.1:18400", bearer_token=None, timeout=60):
+    def __init__(self, base_url="http://127.0.0.1:18400", bearer_token=None, timeout=60, *, expected_account=None):
         url = urlsplit(base_url)
         if url.scheme not in ("http", "https") or not url.hostname or url.username is not None:
             raise ValueError("expected HTTP or HTTPS bridge URL without user info")
+        self._expected_account = None
+        if expected_account is not None:
+            self._expected_account = self._account(expected_account)
         self.url = url
         self.timeout = timeout
         self.headers = {"Authorization": f"Bearer {bearer_token}"} if bearer_token else {}
@@ -35,7 +38,7 @@ class WechatUseBridgeClient:
         if payload is not None:
             headers["Content-Type"] = "application/json"
         else:
-            headers["Accept"] = "text/event-stream"
+            headers["Accept"] = "text/event-stream" if path.startswith("/messages/stream?") else "application/json"
         try:
             conn.request(method, self.url.path.rstrip("/") + path, payload, headers)
             with conn.getresponse() as res:
@@ -49,10 +52,44 @@ class WechatUseBridgeClient:
         finally:
             conn.close()
 
-    def send_text(self, wxid, text, mentions=None, *, request_id=None):
+    @property
+    def expected_account(self):
+        return self._expected_account
+
+    def _account(self, value):
+        if value is None:
+            value = self.expected_account
+        if not isinstance(value, str) or not value or re.search(r"[\s\x00-\x1f\x7f-\x9f]", value):
+            raise ValueError("invalid expected_account")
+        if self.expected_account is not None and self.expected_account != value:
+            raise ValueError("expected_account differs from bound account")
+        return value
+
+    def send_receipt(self, request_id, *, expected_account=None):
+        account = self._account(expected_account)
+        if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
+            raise ValueError("invalid request_id")
+        if not self.headers.get("Authorization"):
+            raise ValueError("receipt lookup requires bearer_token")
+        scope = {"request_id": request_id, "account_id": account}
+        query = urlencode({"request_id": request_id, "expected_account": account})
+        with self._request("GET", "/send/receipt?" + query) as res:
+            result = json.loads(res.read())
+        if not isinstance(result, dict) or "receipt" not in result or any(
+                result.get(k) != v for k, v in scope.items()):
+            raise ValueError("invalid receipt or scope mismatch")
+        receipt = result["receipt"]
+        if receipt is not None and (not isinstance(receipt, dict) or any(
+                receipt.get(k, v) != v for k, v in scope.items())):
+            raise ValueError("invalid nested receipt or scope mismatch")
+        return result
+
+    def send_text(self, wxid, text, mentions=None, *, request_id=None, expected_account=None):
         if not isinstance(wxid, str) or not wxid.strip() or not isinstance(text, str) or not text:
             raise ValueError("wxid and text are required")
         data = {"wxid": wxid.strip(), "text": text}
+        if expected_account is not None or self.expected_account is not None:
+            data["expected_account"] = self._account(expected_account)
         if request_id is not None:
             if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
                 raise ValueError("invalid request_id")
@@ -67,6 +104,9 @@ class WechatUseBridgeClient:
                 result = json.loads(res.read())
                 if not isinstance(result, dict):
                     raise ValueError("expected a send result")
+                if ("expected_account" in data and result.get("account_id") != data["expected_account"]
+                        or request_id is not None and result.get("request_id") != request_id):
+                    raise ValueError("send response scope mismatch")
                 return result
         except (OSError, http.client.HTTPException, ValueError) as exc:
             raise AmbiguousSendError("delivery unknown, do not retry") from exc

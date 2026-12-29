@@ -263,6 +263,27 @@ test('an unsafe numeric ID disables overlap for the whole boundary second', asyn
   assert.deepEqual(requests, ['0', '31'])
 })
 
+test('wrong account, wrong request and malformed receipts never confirm delivery', async () => {
+  const scope = { request_id: 'r', account_id: 'self' }
+  for (const response of [
+    { ...scope, account_id: 'other', receipt: {} },
+    { ...scope, request_id: 'other', receipt: {} },
+    { ...scope, receipt: { account_id: 'other' } },
+    { ...scope, receipt: { request_id: 'other' } },
+    scope, { ...scope, receipt: [] },
+  ]) {
+    const client = new WechatUseBridgeClient({
+      expectedAccount: 'self', bearerToken: 'test', fetchImpl: async () => Response.json(response),
+    })
+    await assert.rejects(client.sendReceipt('r'), /invalid receipt/)
+  }
+  const client = new WechatUseBridgeClient({
+    expectedAccount: 'self', fetchImpl: async () => Response.json({ ...scope, account_id: 'other' }),
+  })
+  await assert.rejects(client.sendReceipt('r'), TypeError)
+  await assert.rejects(client.sendText('peer', 'text', { requestId: 'r' }), AmbiguousSendError)
+})
+
 test('distinct shards may reuse the same local message ID in one chat', async () => {
   const a = { event_source: 'first', chat_username: 'c', create_time: 19, local_id: 1 }
   const b = { ...a, event_source: 'second' }

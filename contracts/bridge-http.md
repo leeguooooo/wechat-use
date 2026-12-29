@@ -192,6 +192,43 @@ data: {"error":"daemon_unreachable","message":"..."}
 
 按 [公开取图约定](../SKILL.md) 传入 chatId、localId、serverId、md5。两个 ID 使用十进制字符串。鉴权与其它读取路由相同。成功返回图片字节。Mock 对缺失或格式错误的引用返回 400，鉴权失败返回 401，成功只返回固定 PNG。真实服务的其它错误码待确认。
 
+## GET /send/receipt
+
+发送前保存原账号和唯一请求 ID。遇到响应丢失、超时或未确认时，用这两个值向原 Bridge 查回执。此接口要求 Bridge 配置 Bearer 鉴权，且后端支持回执查询。
+
+```http
+GET /send/receipt?request_id=job-17&expected_account=wxid_mock_self HTTP/1.1
+Authorization: Bearer <token>
+```
+
+响应示例
+
+```json
+{
+  "request_id": "job-17",
+  "account_id": "wxid_mock_self",
+  "receipt": null
+}
+```
+
+`null` 表示没有查到。只有原账号和请求 ID 匹配且回执明确确认送达时，才能认定送达。未查到、服务不支持、请求失败或回执不匹配时保留原请求，禁止自动重发。
+
+Node 示例
+
+```js
+const client = new WechatUseBridgeClient({ bearerToken, expectedAccount: 'wxid_mock_self' })
+const result = await client.sendReceipt('job-17')
+```
+
+Python 示例
+
+```python
+client = WechatUseBridgeClient(bearer_token=token, expected_account="wxid_mock_self")
+result = client.send_receipt("job-17")
+```
+
+构造时绑定的账号只约束发送和查回执。也可以按次传入 `expectedAccount` 或 `expected_account`，与绑定账号冲突时 SDK 会拒绝。消息流、联系人和历史查询仍读取所连接 Bridge 的当前账号，多账号读取请分开连接。
+
 ## POST /send
 
 请求体（JSON）：

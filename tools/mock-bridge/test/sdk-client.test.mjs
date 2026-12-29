@@ -204,3 +204,18 @@ test('echo ignores ordinary group messages and self echoes', () => withMock({}, 
   await reading.catch(e => { if (e.name !== 'AbortError') throw e })
   assert.equal((await getJson(bridge.url + '/__mock/sent')).body.sent.length, 1)
 }))
+
+test('lost response: look up original account and request without another send', () => withMock({ bearer: 'test' }, async bridge => {
+  const client = new WechatUseBridgeClient({
+    baseUrl: bridge.url, bearerToken: 'test', expectedAccount: 'wxid_mock_self',
+  })
+  await assert.rejects(client.sendText('wxid_mock_bob', 'x', { expectedAccount: 'other' }), TypeError)
+  await assert.rejects(client.sendReceipt('a:1', { expectedAccount: 'other' }), TypeError)
+  await assert.rejects(client.sendText('wxid_mock_drop', 'x', { requestId: 'a:1' }), AmbiguousSendError)
+  assert.equal((await client.sendReceipt('a:1')).receipt.submission_state, 'unknown')
+  assert.equal((await client.sendReceipt('a:2')).receipt, null)
+  assert.equal(bridge.sent.length, 1)
+  await client.sendText('wxid_mock_bob', 'x', { requestId: 'a:2' })
+  assert.equal((await client.sendReceipt('a:2')).receipt.delivered_verified, true)
+  assert.equal(bridge.sent.length, 2)
+}))

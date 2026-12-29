@@ -455,6 +455,17 @@ export function createMockBridge({
     const q = url.searchParams
     checkBearer(req, path)
     if (path.startsWith('/__mock/')) return mockRoute(req, res, path)
+    if (req.method === 'GET' && path === '/send/receipt') {
+      if (!bearer) throw new HttpError(401, 'unauthorized', 'receipt requires configured bearer')
+      const id = q.get('request_id')
+      const account = q.get('expected_account')
+      if ([...q].length !== 2 || !id || !REQUEST_ID.test(id) || !account) throw badRequest('invalid scope')
+      checkAccount(account)
+      const matches = sent.filter(item => item.requestId === id)
+      if (matches.length > 1) throw badRequest('ambiguous request_id')
+      const receipt = matches.length ? sendRecord(matches[0].mode) : null
+      return sendJson(res, 200, { request_id: id, account_id: account, receipt })
+    }
     checkActivation(req, path)
 
     if (req.method === 'GET') {

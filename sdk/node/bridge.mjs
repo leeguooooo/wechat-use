@@ -32,6 +32,18 @@ export class AmbiguousSendError extends WechatUseBridgeError {
   }
 }
 
+function validateAccount(account) {
+  if (typeof account !== 'string' || !account || /[\s\p{Cc}]/u.test(account)) {
+    throw new TypeError('invalid expectedAccount')
+  }
+}
+
+function validateRequestId(id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) {
+    throw new TypeError('invalid requestId')
+  }
+}
+
 function normalizeBaseUrl(value) {
   const raw = String(value || DEFAULT_BASE_URL).trim().replace(/\/+$/, '')
   const url = new URL(raw)
@@ -98,6 +110,7 @@ export class WechatUseBridgeClient {
   constructor({
     baseUrl = DEFAULT_BASE_URL,
     bearerToken,
+    expectedAccount,
     fetchImpl = globalThis.fetch,
   } = {}) {
     if (typeof fetchImpl !== 'function') {
@@ -105,6 +118,8 @@ export class WechatUseBridgeClient {
     }
     this.baseUrl = normalizeBaseUrl(baseUrl)
     this.bearerToken = bearerToken ? String(bearerToken) : ''
+    if (expectedAccount !== undefined) validateAccount(expectedAccount)
+    Object.defineProperty(this, 'expectedAccount', { value: expectedAccount })
     this.fetchImpl = fetchImpl
   }
 
@@ -119,7 +134,7 @@ export class WechatUseBridgeClient {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined) url.searchParams.set(key, String(value))
     }
-    const res = await this.fetchImpl(url, { headers: this._headers({ Accept: 'application/json' }), signal })
+    const res = await this.fetchImpl(url, { redirect: path === '/send/receipt' ? 'error' : 'follow', headers: this._headers({ Accept: 'application/json' }), signal })
     if (!res.ok) throw new BridgeHttpError(res.status, (await readResponseText(res)).slice(0, 1024))
     return res.json()
   }
@@ -146,22 +161,46 @@ export class WechatUseBridgeClient {
     return this._read('/chat/' + encodeURIComponent(wxid) + '/history', { since, until, limit }, signal)
   }
 
+  _account(account = this.expectedAccount) {
+    validateAccount(account)
+    if (this.expectedAccount !== undefined && account !== this.expectedAccount) {
+      throw new TypeError('expectedAccount differs from bound account')
+    }
+    return account
+  }
+
+  async sendReceipt(requestId, { expectedAccount, signal } = {}) {
+    validateRequestId(requestId)
+    const account = this._account(expectedAccount)
+    if (!this.bearerToken) throw new TypeError('receipt lookup requires bearerToken')
+    const result = await this._read('/send/receipt', {
+      request_id: requestId, expected_account: account,
+    }, signal)
+    const receipt = result?.receipt
+    if (result?.account_id !== account || result?.request_id !== requestId ||
+        (receipt !== null && (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) ||
+          ('account_id' in receipt && receipt.account_id !== account) ||
+          ('request_id' in receipt && receipt.request_id !== requestId)))) {
+      throw new WechatUseBridgeError('invalid receipt or scope mismatch')
+    }
+    return result
+  }
+
   /**
    * Send one text message through POST /send.
    *
    * Network/abort failures and undecodable successful responses are surfaced as
    * AmbiguousSendError so an agent cannot accidentally duplicate a real send.
    */
-  async sendText(wxid, text, { mention, mentions, requestId, signal } = {}) {
+  async sendText(wxid, text, { mention, mentions, requestId, expectedAccount = this.expectedAccount, signal } = {}) {
     const target = String(wxid || '').trim()
     if (!target) throw new TypeError('wxid is required')
     if (typeof text !== 'string' || !text.length) throw new TypeError('text is required')
 
     const payload = { wxid: target, text }
+    if (expectedAccount !== undefined) payload.expected_account = this._account(expectedAccount)
     if (requestId !== undefined) {
-      if (typeof requestId !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(requestId)) {
-        throw new TypeError('invalid requestId')
-      }
+      validateRequestId(requestId)
       payload.request_id = requestId
     }
     if (mention !== undefined) {
@@ -205,6 +244,10 @@ export class WechatUseBridgeClient {
       const result = JSON.parse(await response.text())
       if (!result || typeof result !== 'object' || Array.isArray(result)) {
         throw new TypeError('expected a send result')
+      }
+      if ((expectedAccount !== undefined && result.account_id !== expectedAccount) ||
+          (requestId !== undefined && result.request_id !== requestId)) {
+        throw new TypeError('send response scope mismatch')
       }
       return result
     } catch (cause) {

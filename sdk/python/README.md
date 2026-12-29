@@ -14,3 +14,5 @@ for message in client.stream_messages():
 在本仓库的 sdk/python 目录执行 `python3 -m unittest`。测试使用 Node 启动本地 mock，不需要真实微信。
 
 `stream_messages(reconnect=True)` 会在断线后尝试补收最后一秒可识别的消息。游标只保留在本次订阅内，不能用于进程重启恢复。
+
+发送前可用 `expected_account` 绑定发送账号并保存 `request_id`，中断后通过 `send_receipt(request_id)` 查询。详见[回执和账号约束](../../contracts/bridge-http.md#get-sendreceipt)。
