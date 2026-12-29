@@ -54,3 +54,15 @@ class BridgeTests(unittest.TestCase):
             stream = self.client.stream_messages()
             self.addCleanup(stream.close)
             self.assertEqual([next(stream)["message_content"] for _ in range(2)], ["test", "test"])
+
+    def test_replay(self):
+        row = {"chatId": "a", "messageId": "1", "timestamp": 15}
+        second = dict(row, messageId="2")
+        newer = dict(row, timestamp=16, fromSelf=True)
+        with patch.object(self.client, "_stream_once", side_effect=[
+                [row], [newer, row, second], BridgeHttpError(401, "")]) as fetch, patch("bridge.time.sleep"):
+            it = self.client.stream_messages(10, reconnect=True)
+            self.assertEqual([next(it), next(it)], [row, second])
+            with self.assertRaises(BridgeHttpError):
+                next(it)
+            self.assertEqual([c.args[0] for c in fetch.call_args_list], [10, 14, 15])

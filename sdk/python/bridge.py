@@ -71,11 +71,43 @@ class WechatUseBridgeClient:
         except (OSError, http.client.HTTPException, ValueError) as exc:
             raise AmbiguousSendError("delivery unknown, do not retry") from exc
 
-    def stream_messages(self, since=None, include_self=False):
+    def stream_messages(self, since=None, include_self=False, *, reconnect=False):
         if since is None:
             since = int(time.time())
         if type(since) is not int or since < 0:
             raise ValueError("since must be a nonnegative epoch second")
+        boundary = None
+        wait = 0.25
+        while True:
+            replay_time, replay = since, boundary
+            start = since - 1 if replay is not None else since
+            try:
+                for row in self._stream_once(start):
+                    when = row.get("create_time", row.get("timestamp"))
+                    if reconnect and type(when) is int:
+                        key = _stream_key(row)
+                        if when == replay_time and replay is not None and key in replay:
+                            continue
+                        if when > since:
+                            since, boundary, wait = when, set(), 0.25
+                        if when == since and boundary is not None:
+                            if key is None:
+                                boundary = None
+                            else:
+                                boundary.add(key)
+                                if len(boundary) >= 500:
+                                    boundary = None
+                    if include_self or not (row.get("sender_is_self") or row.get("fromSelf")):
+                        yield row
+            except (OSError, http.client.HTTPException):
+                if not reconnect:
+                    raise
+            if not reconnect:
+                return
+            time.sleep(wait)
+            wait = min(wait * 2, 10)
+
+    def _stream_once(self, since):
         with self._request("GET", f"/messages/stream?since={since}") as res:
             data = []
             event = ""
@@ -95,9 +127,19 @@ class WechatUseBridgeClient:
                             return
                         obj = json.loads(text)
                         rows = obj if isinstance(obj, list) else obj.get("rows", [obj])
-                        for row in rows:
-                            if include_self or not (row.get("sender_is_self") or row.get("fromSelf")):
-                                yield row
+                        yield from rows
                     data, event = [], ""
                 if not raw:
                     return
+
+
+def _stream_key(row):
+    chat = row.get("event_source") or row.get("chat_username") or row.get("wxid") or row.get("chatId")
+    if not isinstance(chat, str) or not chat:
+        return None
+    for field in ("local_id", "messageId", "server_id"):
+        value = row.get(field)
+        if (type(value) is int and value > 0 or
+                isinstance(value, str) and value.strip() and value != "0"):
+            return chat, field, str(value)
+    return None

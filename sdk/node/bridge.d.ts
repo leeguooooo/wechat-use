@@ -17,6 +17,7 @@ export interface StreamMessagesOptions {
   since?: number
   /** Include messages emitted by the current account. Defaults to false. */
   includeSelf?: boolean
+  /** Resume after transport loss or EOF, deduplicating identifiable rows in the last second. */
   reconnect?: boolean
   signal?: AbortSignal
 }

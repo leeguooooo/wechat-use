@@ -182,9 +182,9 @@ event: error
 data: {"error":"daemon_unreachable","message":"..."}
 ```
 
-- `messages`：一批新消息，格式和 history 的 `{ rows, meta }` 相同，`rows` 从新到旧。bridge 大约每秒查一次，每次最多 500 条。下一次查询从这批里最大的 `create_time` 之后开始。
+- `messages`：一批新消息，格式和 history 的 `{ rows, meta }` 相同，`rows` 从新到旧。bridge 大约每秒查一次，每次最多 500 条。支持同秒补收的 Bridge 在下一轮重查最新一秒，用 `event_source` 和 `local_id` 过滤已发过的行。连续两轮没有新行、单批已满或缺少稳定标识时结束补收。旧版 Bridge 直接跳过最新一秒。
 - `: heartbeat`：注释帧，约 15 秒没有消息时发一次，客户端忽略即可。
-- `error`：遇到不能恢复的错误时发一次，然后关闭连接。临时错误 bridge 会重试一段时间，期间不断开。客户端断开后，用已收到消息里最大的 `create_time` 作为 `since` 重连（批内从新到旧，最后一条不是最大的）。
+- `error`：遇到不能恢复的错误时发一次，然后关闭连接。临时错误 bridge 会重试一段时间，期间不断开。Node 和 Python SDK 默认不重连。开启 `reconnect: true`（Python 为 `reconnect=True`）后，网络中断或正常断流时，SDK 用已收到的最大时间戳减一秒作为 `since`，按会话和消息 ID 去掉已收到的消息，补收同一秒晚到的消息。如果该秒累计 500 条或有消息缺少可靠标识，则直接用最大时间戳重连，可能漏掉同秒晚到的消息。首次连接仍按传入的 `since` 查询。去重记录只在本次订阅内有效，无法补回超出服务端单批上限的消息。
 - 流里包含当前账号自己发的消息（含刚通过 `/send` 发出的回显）。用 `sender_is_self` 过滤，SDK 默认已过滤。
 - 环境变量 `WECHAT_BRIDGE_GROUP_MENTION_ONLY=1` 只对 hermes 形式生效，见下文。
 

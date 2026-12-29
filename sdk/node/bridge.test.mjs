@@ -191,3 +191,89 @@ test('sendText preserves a caller ID through an ambiguous response without repla
   await assert.rejects(client.sendText('mock', 'hi', { requestId: 'case-122' }), AmbiguousSendError)
   assert.deepEqual(calls, [{ wxid: 'mock', text: 'hi', request_id: 'case-122' }])
 })
+
+test('reconnect recovers late rows in the last second without replaying delivered rows', async () => {
+  const requests = []
+  const row = { create_time: 21, chat_username: 'a', local_id: 7, message_content: 'same' }
+  const batches = [
+    [row, { ...row, create_time: 20, local_id: 6 }],
+    [{ ...row, create_time: 22, local_id: 9 }, row, { ...row, chat_username: 'b' },
+      { ...row, local_id: 8 }, { ...row, sender_is_self: true, local_id: 10 }],
+  ]
+  const client = new WechatUseBridgeClient({
+    fetchImpl: async url => {
+      const since = Number(url.searchParams.get('since'))
+      requests.push(since)
+      if (!batches.length) return new Response('', { status: 401 })
+      const rows = batches.shift().filter(m => m.create_time > since)
+      return new Response('event: messages\ndata: ' + JSON.stringify({ rows }) + '\n\n')
+    },
+  })
+  const received = []
+  await assert.rejects(async () => {
+    for await (const m of client.streamMessages({ since: 19, reconnect: true })) {
+      received.push([m.chat_username, m.local_id])
+    }
+  }, { status: 401 })
+  assert.deepEqual(received, [['a', 7], ['a', 6], ['a', 9], ['b', 7], ['a', 8]])
+  assert.deepEqual(requests, [19, 20, 21])
+})
+
+test('Hermes replay survives repeated disconnects and includes new IDs at the same timestamp', async () => {
+  const requests = []
+  const client = new WechatUseBridgeClient({
+    fetchImpl: async url => {
+      requests.push(url.searchParams.get('since'))
+      if (requests.length > 3) return new Response('', { status: 401 })
+      const frames = Array.from({ length: requests.length }, (_, i) => {
+        const message = { chatId: 'c', messageId: String(i + 1), timestamp: 30 }
+        return 'data: ' + JSON.stringify(message) + '\n\n'
+      })
+      return { ok: true, body: (async function* () {
+        yield new TextEncoder().encode(frames.join(''))
+        throw new TypeError('connection lost')
+      })() }
+    },
+  })
+  const ids = []
+  for await (const m of client.streamMessages({ since: 10, reconnect: true })) {
+    ids.push(m.messageId)
+    if (requests.length === 3 && m.messageId === '3') break
+  }
+  assert.deepEqual(ids, ['1', '2', '3'])
+  assert.deepEqual(requests, ['10', '29', '29'])
+})
+
+test('an unsafe numeric ID disables overlap for the whole boundary second', async () => {
+  const requests = []
+  const client = new WechatUseBridgeClient({
+    fetchImpl: async url => {
+      requests.push(url.searchParams.get('since'))
+      if (requests.length > 1) return new Response('', { status: 403 })
+      const rows = [1, 0].map(local_id => ({
+        wxid: 'c', create_time: 31, local_id, server_id: Number.MAX_SAFE_INTEGER + 1,
+      }))
+      return new Response('data: ' + JSON.stringify(rows) + '\n\n')
+    },
+  })
+  const stream = client.streamMessages({ since: 0, reconnect: true })
+  assert.equal((await stream.next()).value.local_id, 1)
+  assert.equal((await stream.next()).value.local_id, 0)
+  await assert.rejects(stream.next(), { status: 403 })
+  assert.deepEqual(requests, ['0', '31'])
+})
+
+test('distinct shards may reuse the same local message ID in one chat', async () => {
+  const a = { event_source: 'first', chat_username: 'c', create_time: 19, local_id: 1 }
+  const b = { ...a, event_source: 'second' }
+  const batches = [[a], [a, b]]
+  const client = new WechatUseBridgeClient({
+    fetchImpl: async () => batches.length
+      ? new Response('data: ' + JSON.stringify(batches.shift()) + '\n\n')
+      : new Response('', { status: 401 }),
+  })
+  const stream = client.streamMessages({ since: 10, reconnect: true })
+  assert.deepEqual((await stream.next()).value, a)
+  assert.deepEqual((await stream.next()).value, b)
+  await stream.return()
+})

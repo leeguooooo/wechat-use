@@ -232,10 +232,16 @@ export class WechatUseBridgeClient {
 
     const url = new URL(this.baseUrl + '/messages/stream')
     let cursor = Math.floor(since)
+    let boundary = null
     let wait = 250
     do {
       signal?.throwIfAborted()
-      url.searchParams.set('since', String(cursor))
+      // The bridge excludes the requested second. Keep the previous set
+      // alive for this connection: newest-first batches advance cursor before
+      // the replayed rows at the end of the batch are encountered.
+      const replayTime = cursor
+      const replay = boundary
+      url.searchParams.set('since', String(replay ? cursor - 1 : cursor))
       try {
         const response = await this.fetchImpl(url, {
           headers: this._headers({ Accept: 'text/event-stream' }), signal,
@@ -245,9 +251,20 @@ export class WechatUseBridgeClient {
           const messages = Array.isArray(event) ? event : Array.isArray(event?.rows) ? event.rows : [event]
           for (const message of messages) {
             const time = message?.create_time ?? message?.timestamp
+            const key = reconnect ? streamMessageKey(message) : null
+            if (time === replayTime && replay?.has(key)) continue
             if (Number.isSafeInteger(time) && time > cursor) {
+              boundary = reconnect ? new Set() : null
               cursor = time
               wait = 250
+            }
+            if (time === cursor && boundary) {
+              // Without a stable identity, overlapping could repeat a bot action.
+              if (key === null) boundary = null
+              else {
+                boundary.add(key)
+                if (boundary.size >= 500) boundary = null
+              }
             }
             if (includeSelf || !isSelfMessage(message)) yield message
           }
@@ -265,4 +282,17 @@ export class WechatUseBridgeClient {
 
 function isSelfMessage(message) {
   return message?.fromSelf === true || message?.sender_is_self === true
+}
+
+function streamMessageKey(message) {
+  const chat = message?.event_source || message?.chat_username || message?.wxid || message?.chatId
+  if (typeof chat !== 'string' || !chat) return null
+  for (const field of ['local_id', 'messageId', 'server_id']) {
+    const id = message[field]
+    if ((Number.isSafeInteger(id) && id > 0) ||
+        (typeof id === 'string' && id.trim() && id !== '0')) {
+      return JSON.stringify([chat, field, String(id)])
+    }
+  }
+  return null
 }
