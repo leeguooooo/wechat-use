@@ -131,7 +131,7 @@ def load_package(directory):
         for name in app_files:
             p=Path(name);require(not p.is_absolute() and '..' not in p.parts and digest(directory/name)==checks[name],'setup app member mismatch')
         executable=app/'Contents/MacOS/wechat-setup-ui'
-        version=subprocess.run([str(executable),'--version'],capture_output=True,text=True,timeout=5,check=True)
+        version=subprocess.run([str(executable),'--version'],capture_output=True,text=True,timeout=60,check=True)
         require(version.stdout.strip()=='wechat-setup-ui '+manifest['version'] and not version.stderr,'setup UI version differs')
     elif tuple(map(int,manifest['version'].split('.'))) >= (1,19,0):
         raise Refused('setup app missing from stable SDK')
@@ -921,7 +921,7 @@ def legacy_version(path,name):
     with path.open('rb') as inp:magic=inp.read(4)
     require(magic in (b'\xcf\xfa\xed\xfe',b'\xca\xfe\xba\xbe',b'\xbe\xba\xfe\xca'),
             'unrecognized existing flat command: '+str(path))
-    result=subprocess.run([str(path),'--version'],capture_output=True,text=True,timeout=10,check=True)
+    result=subprocess.run([str(path),'--version'],capture_output=True,text=True,timeout=60,check=True)
     prefix=r'(?:wechat|wechat-use)' if name=='wechat' else re.escape(name)
     match=re.fullmatch(prefix+r' ([0-9]+\.[0-9]+\.[0-9]+)\s*',result.stdout)
     require(match is not None,'unrecognized legacy command version: '+str(path))
