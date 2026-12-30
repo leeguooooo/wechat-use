@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/hero.png" alt="鼠标在老式画图程序里一像素一像素蹭出来的 wechat-use logo——绿色，烂，似像非像" width="420">
+  <img src="./assets/hero.png" alt="鼠标在老式画图程序里一像素一像素蹭出来的 wechat-use logo——绿色，烂，似像非像" width="260">
 </p>
 
 <h1 align="center">wechat-use</h1>
@@ -10,6 +10,7 @@
   <a href="https://github.com/leeguooooo/wechat-use/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/wechat-use?sort=semver&filter=v*&label=release&color=07C160" alt="Release"></a>
   <a href="https://github.com/leeguooooo/wechat-use/actions/workflows/test.yml"><img src="https://github.com/leeguooooo/wechat-use/actions/workflows/test.yml/badge.svg?branch=main" alt="Node tests"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-20375D" alt="macOS Apple Silicon">
+  <a href="#windows-x64-实验版"><img src="https://img.shields.io/badge/Windows%20x64-%E5%AE%9E%E9%AA%8C%E7%89%88-8A6D3B" alt="Windows x64 实验版"></a>
   <img src="https://img.shields.io/badge/WeChat-4.1.9-07C160" alt="WeChat 4.1.9">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-non--commercial-B83A30" alt="Non-commercial license"></a>
 </p>
@@ -18,7 +19,16 @@
   <a href="#快速开始">Mac 安装</a> · <a href="#windows-x64-实验版">Windows 实验版</a> · <a href="#安全与风险">安全与风险</a> · <a href="#接入方式">接入方式</a> · <a href="#常用命令">常用命令</a> · <a href="./docs/capabilities.md">能力矩阵</a> · <a href="./docs/troubleshooting.md">排错</a> · <a href="./docs/CHANGELOG.md">更新记录</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
-wechat-use 让 Claude Code、Codex、Cursor 这类 agent 和你自己的脚本读写本机微信：查会话、联系人和聊天记录，全文搜索，实时收消息，在后台发消息。全部在本机完成，不走云端，也不用 iPad 协议。
+wechat-use 让 Claude Code、Codex、Cursor 这类 agent 和你自己的脚本读写本机微信：查会话、联系人和聊天记录，全文搜索，实时收消息，在后台发消息。只读写你本人登录的微信账号里的数据，全部在本机完成，不走云端，也不用 iPad 协议。
+
+```bash
+wechat-use search "报价单"                  # 在全部聊天里找一句话
+wechat-use history "项目群" -n 50           # 看一个群最近聊了什么
+wechat-use send "收到" 张三 --dry-run       # 先核对收件人，去掉 --dry-run 才发
+```
+
+> [!WARNING]
+> **用它的微信账号有被限制或封号的风险，重要账号不要用。** 微信 2026 年 12 月的公告点名了自动化和多开，见[安全与风险](#安全与风险)。
 
 ### 先确认你的微信版本
 
@@ -47,6 +57,10 @@ wechat-use 让 Claude Code、Codex、Cursor 这类 agent 和你自己的脚本�
 | 在终端里聊微信 | `wechat-use chat 张三`；`disguise` 可以把专用微信的图标和名字换掉 |
 
 完整能力见 [docs/capabilities.md](./docs/capabilities.md)。
+
+### 想让它自己接着回
+
+wechat-use 管收和发，每一条发什么由你或你的脚本定。你去开会、睡觉时想有人接着回，可以再装[式神](https://github.com/leeguooooo/shikigami/blob/main/README.zh-CN.md)：它挑出要回的消息，按你的口吻写草稿，你点了才发，也可以交给它直接回。你自己一开口，它就让开。式神在微信上只支持 Apple 芯片的 Mac，只回你自己的账号收到的消息。自动回复正是公告点名的行为，账号有被处置的风险。
 
 ## 架构
 
