@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v1.19.51
+
+- 自动关闭专用微信的定时更新检查，降低主界面卡死、收不到新消息的可能。重新打开专用微信后生效；启动时微信仍会检查一次。
+- 查询最新聊天记录时，专用微信没有响应会返回 `wechat_ui_timeout` 或 `wechat_progress_unconfirmed`，退出码不为 0。结果新增 `meta.primary_snapshot`，可看到本地快照的时间。
+- `sessions` 不再把本来就不读取的消息文件报成未知。
+
 ## v1.19.50
 
 - 批量查询最多 100 个服务端消息号。原生 HTTP 接口新增需要身份验证的 `POST /messages/batch`。未覆盖的消息单独标记。

@@ -3,13 +3,13 @@ name: wechat-use
 description: "Use WeChat on macOS Apple Silicon or Windows x64: query sessions, contacts and history, listen for messages, and send authorized text. Select the host-specific backend first. Windows has a standalone experimental CLI/MCP package with no system Python requirement; macOS uses the managed WeChat 4.1.9 clone and supports HTTP Bridge/Wechaty."
 metadata:
   author: leeguooooo
-  version: "1.19.50"
+  version: "1.19.51"
   platform: macOS-arm64, Windows-x64-experimental
 ---
 
 # WechatUse — select the host platform first
 
-This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.50 is metadata; the runtime releases are independently versioned (macOS v1.19.50, Windows windows-v0.1.0).
+This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.51 is metadata; the runtime releases are independently versioned (macOS v1.19.50, Windows windows-v0.1.0).
 
 macOS v1.19.7 fixes custom icon changes with retained older task records. Close the dedicated WeChat normally before changing or restoring its icon; specific refusal reasons are preserved.
 
@@ -100,6 +100,8 @@ macOS 1.19.15 遇到小幅签发时间差时，会短暂等待并完整复核同
 1.19.9 提供窗口内“发送准备检查”。遇到 `wechat_in_foreground` 或 `background_navigation_unavailable`，使用返回的 `remediation_command`（`wechat-use setup --prepare-send`）打开引导，让用户在工具窗口完成界面确认；不要只口头转述操作步骤。确认只重新检查当前条件，不发送消息、不重放原请求；未知原请求只核对原回执。测试消息需要单独点击并确认。
 
 会话、未读和联系人使用独立快照；这些查询成功不代表历史消息完整。macOS 1.19.50 的 `send` 默认等专用微信离开前台 3 秒，可用 `--wait-background` 设为 0 到 30 秒。仍在前台时返回 `wechat_in_foreground`，不会自动重发。锁屏或进程不可用时，先恢复原账号并核对回执。
+
+`history` 返回 `wechat_ui_timeout` 或 `wechat_progress_unconfirmed` 时，不能确认专用微信还在更新。保留原进度，不要当成没有新消息，也不要重发消息，按 [故障说明](docs/troubleshooting.md#专用微信没有响应) 处理。
 
 遇到 `wechat_paused_after_send` 时停止发送，按 [故障说明](docs/troubleshooting.md#发送中断后微信卡住) 恢复，不要重放原请求。取图遇到 `image_snapshot_busy` 时按 `retry_after_ms` 等待后再试。macOS 公开版不支持真正的群成员提醒，`--dry-run --mention` 也会拒绝，不得改成普通文字代发。
 
