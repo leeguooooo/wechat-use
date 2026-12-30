@@ -2,18 +2,18 @@
 
 > **适用版本：wechat-use ≥ v1.11**
 
-v1.11 起可以把本机微信的 REST 桥通过 Cloudflare Tunnel 安全暴露给远程服务（CF Worker、SaaS 后端、服务器脚本等）。
+v1.11 起可以把本机微信的 REST 桥通过 Cloudflare Tunnel 安全暴露给**你自己的**远程调用方（你自己的 CF Worker、VPS、服务器脚本等）。仅限本人使用，不得对外供服务。
 
 ---
 
 ## 架构图
 
 ```
-远程调用方（CF Worker / VPS / SaaS）
+远程调用方（你自己的 CF Worker / VPS / 服务器脚本）
         │
         │  1. POST /gateway-token
         ▼
-wxp.leeguoo.com (profile-api SaaS)
+wxp.leeguoo.com (profile-api)
         │  校验激活码 → 签发 1h ES256 JWT + 返回 tunnel_url
         │
         │  2. fetch https://<tunnel_url>/v1/*

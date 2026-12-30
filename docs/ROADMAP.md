@@ -8,7 +8,6 @@
 
 ## 已完成（最近）
 
-- ✅ v1.12.0 `wechat-use orchestrate` —— SaaS outbox/webhook 接入（NAT-friendly，不需公网 IP / 域名）
 - ✅ v1.11.1 远程 gateway via Cloudflare Tunnel + ES256 JWT（同步直连场景）
 - ✅ v1.10.32 wechaty Puppet gRPC gateway —— 真号 wechaty macOS 协议
 - ✅ v1.9.1 激活码 + 审核制 + 自动从服务端拉新版本 profile（Tencent 热更不用重发 release）
