@@ -202,6 +202,8 @@ wechat-use send --image /absolute/path/image.png --recipient '收件人' --json
 
 1.19.46 起，`wechat-use send` 加 `--with-server-id` 可以带回刚发那条的消息号（只支持文字，最多多等 45 秒）。`--json` 的 `readback` 为 `found` 时附 `server_id_str`、`chat_id`、`create_time`；`not_found` 是还没写进本地聊天记录，`ambiguous` 是有多条同文消息分不清，`unavailable` 是读不到聊天记录。这是本地匹配，不代表对方收到，也不要据此重发。
 
+批量查消息：`wechat-use message 101 102 103 --json`，一次最多传 100 个服务端消息号。每个编号保留十进制字符串，按首次出现的顺序去重。`rows` 是已找到的记录，`missing` 是本地快照未命中，`unresolved` 表示快照未覆盖全部分片。都不能据此推断原发送失败或自动重发。
+
 按消息号查单条：`wechat-use message SERVER_ID --json`，返回会话、发送者、本地时间和内容。`message_not_found` 是没有这条；`message_lookup_incomplete` 是较早的消息库这次没读完，稍后再查。聊天多的账号一次约 10 秒。
 
 全局搜索第一次要建索引，报 `search_index_unavailable` 时隔 30 秒再试，通常几分钟内可用。结果的 `meta.search_index_as_of` 是索引更新到的时间，最多落后约 5 分钟。
@@ -227,3 +229,9 @@ wechat-use send --image /absolute/path/image.png --recipient '收件人' --json
 密钥、配置、源消息 XML、账号标识和私有诊断只保存在用户自己的机器；不打印、上传或提交到仓库。不要用 SQLite 直接打开微信原库，不覆盖原库，不清理未知任务的 claim、pending 或输出。
 
 macOS 1.19.16 reports the failed initialization check and a recovery hint in the settings window and copied diagnostic summary. The reader requires Python 3.14. If Homebrew cannot query or install `python@3.14`, update Homebrew with `brew update`, then retry the reader repair. An initialization error alone does not establish macOS incompatibility.
+
+## 笔记里的图片和视频
+
+- 命令行：`wechat-use note get <localId> --chat <chatId> --server-id <serverId> [--index N] [--thumb] [--out 目录] [--json]`，对应 appmsg type 24 的「笔记」消息。按笔记里的顺序下载全部图片和视频；`--index` 只取第 N 项（从 1 开始，只数图片和视频），`--thumb` 取缩略图。
+- 每项按笔记 XML 的大小和 MD5 校验，先用本机副本，没有再由专用微信后台下载。`--json` 的 `items` 逐项给出 `index`、`kind`、`ok`、`path`、`size`、`md5`、`source`（`cache` 本机已有 / `native` 后台下载），失败的项给 `code` 和 `error`。
+- 某一项失败时其余项照常返回，命令退出码为 1。原生下载依赖服务端签名的 `file_attachment` 适配。
