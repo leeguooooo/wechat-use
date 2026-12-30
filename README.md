@@ -103,7 +103,7 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/wechat-use/main/install.
 | MCP | 支持 MCP 的客户端 | stdio server：`wechat-mcp`（只读，历史、搜索、图片）；需要发送时另配 `wechat-send-mcp` |
 | HTTP / SSE Bridge | Hermes / n8n / Dify / LangChain | `wechat-bridge` 监听 :18400，`--shape hermes` 与 Hermes WhatsApp-bridge 同格式；接口约定在 [contracts/](./contracts/) |
 | Wechaty | 任意 [wechaty](https://github.com/wechaty/wechaty) bot（TS / Python / Go） | `wechat-wechaty-gateway` 监听 :18401，`puppet: 'wechaty-puppet-service'` + `endpoint: '127.0.0.1:18401'`，例子见 [examples/](./examples/) |
-| 远程驱动 | 自己的服务 / Cloudflare Worker | `wechat-use orchestrate` 只往外轮询，不需要公网 IP（[协议](./docs/v1.12-orchestrate-protocol.md)）；或 `wechat-use tunnel` 走 Cloudflare Tunnel（[文档](./docs/remote-gateway.md)） |
+| 远程驱动 | 你自己的服务 / Cloudflare Worker | `wechat-use tunnel` 走 Cloudflare Tunnel，把你自己 Mac 上的桥暴露给你自己的远程调用方（[文档](./docs/remote-gateway.md)） |
 
 不装微信也能开发 SDK 和示例：本地起 [mock-bridge](tools/mock-bridge/README.md)，见[参与贡献](CONTRIBUTING.md)。
 
@@ -193,7 +193,7 @@ SDK、示例、接口约定、mock-bridge 和文档欢迎 PR，开 PR 前请读[
 
 **原理文章**
 
-- [让微信在后台替你发消息，我曾经把它的数据库搞坏 —— 从「挂调试器」到「零附着」](https://blog.leeguoo.com/zh/posts/wechat-macos-noattach-send/) — 后台 send 为什么会弹「数据库已损坏」，以及怎么把 LLDB 断点写内存换成 `mach_vm_write` 全程不附着。
+- [让微信在后台替你发消息，我曾经把它的数据库搞坏 —— 从「挂调试器」到「零附着」](https://blog.leeguoo.com/zh/posts/wechat-macos-noattach-send/) — 后台 send 为什么会弹「数据库已损坏」，以及我们怎么把它做成全程不附着、不动你的微信进程。
 - [上班摸鱼聊微信，把它搬进终端、还伪装成 dev 工具——以及背后的原理](https://blog.leeguoo.com/zh/posts/wechat-macos-moyu-terminal-disguise/) — `chat` 终端聊天、`disguise` 伪装 App、老板键 ⌃⌥Space 全局热键。
 
 ## 关于 fork / Notice to forks
