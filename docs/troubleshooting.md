@@ -68,12 +68,25 @@ v1.18.4 的托管 4.1.9 路径按消息所在数据库核对账号身份，不�
 wechat-use send-receipt --request-id <原 request_id> --expected-account <账号> --json
 ```
 
+### 群成员提醒
+
+macOS 公开版 1.19.49 不支持真正的群成员提醒。该版本的 `send --dry-run --mention` 可能只解析了收件人就返回成功，不能据此判断能否提醒成员。收到 `native_mentions_unsupported` 或 `send_error.code=mentions_unsupported` 时停止，不要自动去掉参数再发。
+
+### 取图排队
+
+遇到 `image_snapshot_busy` 时，这次下载尚未开始。按 JSON 中的 `retry_after_ms` 等待后再试，避免同一图片并发请求。若错误没有此提示，尤其是已开始下载但结果未知时，不要循环重试。图片所在分片不可读时，保留会话和原消息的 `server_id_str`，不要把读不到当作已删除。
+
 ### 发送中断后微信卡住
+
+如果只是返回 `wechat_in_foreground` 且窗口可以操作，把工具专用微信切到后台即可。这个提示本身不表示微信卡住。以下步骤用于发送中断后窗口持续无响应的情况。
 
 1. 先不要运行 `unfreeze`，也不要结束 `lldb`、`debugserver` 等调试进程。发送执行到一半时强行放开，微信有崩溃的风险。
 2. 运行 `wechat-use diagnostics --summary`，保存输出。内容已脱敏，不含聊天记录。
 3. [查原回执](#查原回执)，保留 `request_id`，不要重发。
-4. 带着诊断输出提 [issue](https://github.com/leeguooooo/wechat-use/issues/new)，写明 macOS 版本和 `wechat-use --version`。
+4. 暂停机器人和定时发送。若窗口能操作，先保存草稿，正常退出**工具专用微信**。只关闭窗口并不会退出进程。不要退出日常使用的微信。
+5. 若一直无响应，先核实进程对应的应用路径。仅在能确定是工具专用微信且愿意承担未保存内容丢失的风险时，才在「活动监视器」里强制退出该应用。若进程仍在，停止操作并求助，不要反复启动、强行继续执行或清除数据。
+6. 确认原进程退出后，重新打开同一个工具专用微信。可能需要点击「进入微信」、手机确认或重新扫码。用 `wechat-use setup --json` 核实原账号已登录且匹配，再用 `wechat-use history filehelper -n 1 --json --no-images` 验证读取。恢复读取不代表原消息已送达。核对原回执及对应聊天记录后，再恢复后续任务。
+7. 如仍未恢复，带着诊断输出提 [issue](https://github.com/leeguooooo/wechat-use/issues/new)，写明 macOS 版本和 `wechat-use --version`。
 
 `wechat-use unfreeze` 只用于没有发送任务在执行、也没有发送被中断，但微信仍处于暂停的情况。它不退出登录。1.19.44 及更早的版本不会复查结果，提示「已恢复」时微信可能仍然暂停，请以微信界面能否操作为准。
 
