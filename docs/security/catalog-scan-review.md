@@ -12,8 +12,6 @@ Every remaining `HARDCODED_SECRET` location is a synthetic test fixture or a doc
 
 | Rule | Severity | Location | What it is |
 | --- | --- | --- | --- |
-| `HARDCODED_SECRET` | high | `examples/05-saas-orchestrate-template/tests/helpers.ts:339` | default `test-token` for a test auth header |
-| `HARDCODED_SECRET` | high | `examples/05-saas-orchestrate-template/tests/inbound.test.ts:124` | `wrong-secret` used to assert a 401 signature mismatch |
 | `HARDCODED_SECRET` | high | `examples/lib/bot-contract.test.mjs:18` | `fixture-key` in a stubbed environment |
 | `HARDCODED_SECRET` | high | `examples/lib/gateway-options.mjs:13` | `local-development-only` placeholder, used only on loopback with `WECHATY_GATEWAY_DEV_INSECURE=1` |
 | `HARDCODED_SECRET` | high | `sdk/node/bridge.test.mjs:12` | `test-token` passed to a fake fetch |

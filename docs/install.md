@@ -137,7 +137,7 @@ wechat-use doctor                          # 全绿
 
 ---
 
-## 6. 多账号 / WeChat 多开 (`wechat-use clone`)
+## 6. 多账号（`wechat-use clone`）
 
 如果你要在同一台 Mac 上同时跑多个微信号(比如个人号 + 工作号 + bot 号),用 `wechat-use clone`:
 

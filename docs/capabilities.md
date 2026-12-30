@@ -10,7 +10,7 @@
 | daemon-backed send | ✅ | 默认走 daemon | 本地 RPC 和签名原生发送路径；耗时以当前设备、初始化及送达确认结果为准 |
 | 不劫持用户手动发消息 | ✅ v1.9.1 | 默认 | 一次性 sentinel + 800ms 过期 |
 | recipient 模糊解析（昵称 / 备注 / wxid） | ✅ v1.1.5 | 默认 | 多匹配返回候选清单 |
-| 群发到群聊 | ✅ v1.1 | `wechat-use send "..." "群名"` | |
+| 发消息到群聊 | ✅ v1.1 | `wechat-use send "..." "群名"` | |
 | `wechat-use doctor` 自检 | ✅ v1.1.3 | `wechat-use doctor` | lldb / 签名 / dylib 指纹 / daemon 一行看完 |
 | Telegram 激活码 + 人工审核 | ✅ v1.9.1 | `wechat-use auth activate/status/renew` | machine_id 绑定，反滥用门槛 |
 | Telegram 频道关注门槛 | ✅ v1.9.16 | 自动（bot 侧） | 申请前必须关注官方频道，否则 /request / 按钮一律被拦 |
@@ -62,7 +62,6 @@
 | 发图片 / 文件 | ✅ v1.19 | `send --image/--file ... --recipient ...` | 签名原生发送路径；保留 request ID，未知状态不重发，提交状态不当接收端验收 |
 | **wechaty Puppet gRPC gateway** | ✅ v1.10.32 | `wechat-wechaty-gateway` | 127.0.0.1:18401；任意 wechaty TS/Python/Go bot 零改动接真号 |
 | **远程 gateway（Cloudflare Tunnel）** | ✅ v1.11.1 | `wechat-use tunnel setup --hostname=...` | 把本机 REST 桥（:18402）暴露公网，远程 fetch + ES256 JWT 同步调；同步直连场景 |
-| **SaaS outbox/webhook 接入** | ✅ v1.12.0 | `wechat-use orchestrate setup` | NAT-friendly（不需公网/域名），Mac 全 outbound：poll SaaS outbox + push webhook，HMAC 签名 + 幂等键 + 持久化 ack |
 | 群发 / 定时 | ❌ 不做 | — | 反滥用；LICENSE 禁止 |
 | Linux / Windows / Intel Mac | ❌ | — | macOS arm64 only |
 | 不在已验证 build 表里的 WeChat | ⚠️ profile API 推送中 | — | 通过 server-side profile，无需重发 release |
