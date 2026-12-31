@@ -207,14 +207,22 @@ def verify_closed(locator,verifiers):
         '; retained evidence and SDK suites are unchanged. Use a compatible SDK owner status/recovery to reconcile '
         'the original binding, request hash and cleanup/child-exit receipt; do not remove intents or kill an owner.')
 
+# A second managed WeChat (#151) keeps its state in one fixed child directory.
+# None covers every account, exactly as with a single managed copy.
+SECOND_ACCOUNT='com_tencent_xinWeChat419WechatUse2'
+ACCOUNT_SCOPE=None
+def scoped_accounts(base,children):
+    accounts=[base]+[p for p in children if p.is_dir()]
+    if ACCOUNT_SCOPE is None:return accounts
+    return [p for p in accounts if (p!=base and p.name==SECOND_ACCOUNT)==(ACCOUNT_SCOPE=='2')]
+
 def owner_inventory_safe(state_roots,verifiers=()):
     for base in state_roots:
         try:base.lstat()
         except FileNotFoundError:continue
         base=private_directory(base);children=list(base.iterdir())
         require(len(children)<=4096,'account inventory exceeds bound; existing SDK retained')
-        accounts=[base]+[p for p in children if p.is_dir()]
-        for account in accounts:
+        for account in scoped_accounts(base,children):
             for name in REGISTRIES:
                 registry=account/name
                 if not os.path.lexists(registry): continue
@@ -418,7 +426,7 @@ class PrebootRetirement:
             if not base.exists():continue
             base=private_directory(base);children=list(base.iterdir());require(len(children)<=4096,'account inventory exceeds bound')
             self.inventories.append((base,self.listing(base)))
-            for account in [base]+[p for p in children if p.is_dir()]:
+            for account in scoped_accounts(base,children):
                 self.inventories.append((account,self.listing(account)))
                 for registry in REGISTRIES:
                     path=account/registry
@@ -606,14 +614,20 @@ class StoppedTargetRetirement(PrebootRetirement):
         super().__init__(state_roots,verifiers)
         self.approved_parents=approved_parents or {}
         self.allow_later_app=allow_later_app is True
-        candidates={p/'managed-wechat.json' for p in state_roots if (p/'managed-wechat.json').exists()}
+        second=ACCOUNT_SCOPE=='2'
+        record,bundle,name=(('managed-instances.json','com.tencent.xinWeChat419WechatUse2','WeChat-4.1.9-wechat-use-2.app') if second
+            else ('managed-wechat.json','com.tencent.xinWeChat419WechatUse','WeChat-4.1.9-wechat-use.app'))
+        candidates={p/record for p in state_roots if (p/record).exists()}
         require(len(candidates)==1,'one managed target retirement selection required')
         self.managed_path=next(iter(candidates));config,_=self.read(self.managed_path)
+        if second:
+            require(type(config)is list,'managed retirement selection invalid')
+            config=next((c for c in config if type(c)is dict and c.get('bundle_id')==bundle),None)
         require(type(config)is dict and set(config)=={'app_path','bundle_id','version','build'}
-            and config['bundle_id']=='com.tencent.xinWeChat419WechatUse' and config['version']=='4.1.9'
+            and config['bundle_id']==bundle and config['version']=='4.1.9'
             and config['build'] in ('268596','268602'),'managed retirement selection invalid')
         app=Path(config['app_path'])
-        require(app.is_absolute() and app.name=='WeChat-4.1.9-wechat-use.app' and app.resolve(strict=True)==app,'managed retirement app alias')
+        require(app.is_absolute() and app.name==name and app.resolve(strict=True)==app,'managed retirement app alias')
         self.app=app;self.bundle_id=config['bundle_id'];self.target_bindings=set();self.legacy_bound=set();self.request_bound=set()
         self.executable=app/'Contents/MacOS/WeChat'
         require(self.executable.is_file() and self.executable.resolve(strict=True)==self.executable,'managed retirement executable unavailable')
@@ -746,8 +760,35 @@ class StoppedTargetRetirement(PrebootRetirement):
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
         with os.fdopen(fd,'wb') as out:out.write(json.dumps(value).encode());out.flush();os.fsync(out.fileno())
 
+class CopyAdmissions:
+    """Admission of both managed copies (#151), each proved against its own App."""
+    def __init__(self,checks):self.checks=checks
+    def check(self):
+        for scope,check in self.checks:
+            with account_scope(scope):check()
+
+@contextlib.contextmanager
+def account_scope(scope):
+    global ACCOUNT_SCOPE
+    before=ACCOUNT_SCOPE;ACCOUNT_SCOPE=scope
+    try:yield
+    finally:ACCOUNT_SCOPE=before
+
 @contextlib.contextmanager
 def activation_admission(root,state_roots,names,verifiers,allow_preboot,allow_stopped_target=False):
+    options=(root,state_roots,names,verifiers,allow_preboot,allow_stopped_target)
+    if not any(os.path.lexists(p/'managed-instances.json') for p in state_roots):
+        with copy_admission(*options) as guard:yield guard
+        return
+    with contextlib.ExitStack() as stack:
+        checks=[]
+        for scope in ('1','2'):
+            with account_scope(scope):guard=stack.enter_context(copy_admission(*options))
+            checks.append((scope,guard.check if guard else (lambda:admission(state_roots,names,verifiers))))
+        yield CopyAdmissions(checks)
+
+@contextlib.contextmanager
+def copy_admission(root,state_roots,names,verifiers,allow_preboot,allow_stopped_target=False):
     guard=None
     try:
         try:admission(state_roots,names,verifiers)

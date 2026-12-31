@@ -137,30 +137,40 @@ wechat-use doctor                          # 全绿
 
 ---
 
-## 6. 多账号（`wechat-use clone`）
+## 6. 两个专用微信（试用，1.19.56 起）
 
-如果你要在同一台 Mac 上同时跑多个微信号(比如个人号 + 工作号 + bot 号),用 `wechat-use clone`:
+供个人研究使用。微信不允许多开和自动回复，用了可能限制账号，重要的号别用。
+
+一台 Mac 可以管理两个专用微信，共用一个激活码。两个微信同时在线还没有真机试过，遇到问题到 [#151](https://github.com/leeguooooo/wechat-use/issues/151) 反馈。
+
+在设置窗口的「维护」页最底下点「添加第二个专用微信」，或者用命令：
 
 ```bash
-# 装一个新的 clone bundle(创建 com.tencent.xinWeChat2 / xinWeChat3 / ... 的副本)
-wechat-use clone install
-wechat-use clone list
-
-# 用 --bundle-id 指定 clone 跑命令
-wechat --bundle-id com.tencent.xinWeChat2 init        # 给 clone 抽 key
-wechat --bundle-id com.tencent.xinWeChat2 doctor
-wechat --bundle-id com.tencent.xinWeChat2 send "..." filehelper
-wechat --bundle-id com.tencent.xinWeChat2 sessions
+wechat-use clone add-second      # 需要 2.5 GB 空闲；本机没有 4.1.9 安装包时从腾讯官网下载
+wechat-use clone copies          # 看两个微信的状态
 ```
 
-每个 clone 拥有独立的:
-- WeChat.app bundle (TCC 授权独立)
-- `~/Library/Containers/com.tencent.xinWeChatN/...` 数据目录
-- `~/.wx-rs/<suffix>/` 配置 + key + cursor (per-instance)
+打开新的副本登录后，初始化一次：
 
-daemon 会为每个 bundle 起独立的 socket (`/tmp/wechatd-501-<suffix>.sock`),query / send 命令通过 `--bundle-id` 路由到对应 daemon。
+```bash
+wechat-use --bundle-id com.tencent.xinWeChat419WechatUse2 init --json
+```
 
-⚠️ **辅助功能**:每个 clone 都需要单独授权 wechat-bridge 进辅助功能 —— 因为 clone 的二进制 cdhash 不同,macOS 视为新 app。第一次 send 失败先去授权。
+之后每条命令都要指明操作哪个：
+
+```bash
+wechat-use accounts                                  # 看账号和别名
+wechat-use --account <wxid|别名> sessions
+wechat-use --account <wxid|别名> send "..." filehelper
+```
+
+没指明会报 `WXS-TARGET-AMBIGUOUS`，不会猜。远程访问目前只支持第一个。
+
+不用了就先退出第二个微信，再移除。聊天数据保留在 `~/Library/Containers/com.tencent.xinWeChat419WechatUse2`：
+
+```bash
+wechat-use clone remove-second
+```
 
 ---
 

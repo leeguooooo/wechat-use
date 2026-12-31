@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v1.19.56
+
+- `sns-notifications --json` 每条补上 `comment_id`、`reply_to_comment_id`、`reply_to_wxid` 和 `post_author_wxid`。
+- 试用：`wecom chats [--json]` 和 `wecom history <chat> [--json]` 只读企业微信转到微信里的会话和消息。分不清是不是自己发的消息，`self` 是 `null`。
+- 试用：一台 Mac 可以管理两个专用微信，共用一个激活码。设置窗口「维护」页最底下添加和移除，或运行 `clone add-second` / `clone remove-second`。
+- `clone copies [--json]` 列出专用微信和状态。
+- 有两个专用微信时，命令要用 `--account <wxid|别名>` 指明操作哪个；没指明会报 `WXS-TARGET-AMBIGUOUS`，指错报 `WXS-TARGET-UNKNOWN`，没在线报 `WXS-TARGET-OFFLINE`。只有一个时不用写。
+- 移除第二个时，聊天数据保留在本机。
+- 两个微信同时在线还没有真机试过。
+- wechat-use 供个人研究使用。微信不允许多开和自动回复，用了可能限制账号，重要的号别用。
+
 ## v1.19.55
 
 - 修复发送消息的同时读取聊天记录可能报错的问题。

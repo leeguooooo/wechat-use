@@ -3,11 +3,13 @@
 # Independent canonical producer; no key scan, App action or send.
 set -euo pipefail
 readonly WECHAT_SETUP_VERSION='@WECHAT_SETUP_VERSION@'
-if [[ $# != 1 ]]; then exit 64; fi
+# repair|pause take an optional managed copy, 1 or 2 (#151).
+case "$#:${2:-}" in 1:|2:1|2:2) ;; *) exit 64 ;; esac
+[[ $# == 1 || $1 != --version ]] || exit 64
 case "$1" in
   --version) printf 'wechat-setup-service %s\n' "$WECHAT_SETUP_VERSION" ;;
   repair|pause)
-    exec /usr/bin/python3 -I - "$1" <<'PYSERVICE'
+    exec /usr/bin/python3 -I - "$@" <<'PYSERVICE'
 import base64, contextlib, fcntl, hashlib, json, os, plistlib, re, socket, stat, subprocess, sys, time
 from pathlib import Path
 # Library bytes come from the canonical SDK-only installer, embedded at build.
@@ -15,7 +17,13 @@ lib={'__name__':'service_sdk_inventory'}
 exec(compile(base64.b64decode('@SDK_INSTALLER_SOURCE_BASE64@'),'<fixed-sdk-inventory>','exec'),lib)
 require=lib['require'];Refused=lib['Refused']
 HOME=Path.home();SDK=HOME/'.local/share/wechat-use/sdk';STATE=HOME/'.wx-rs'
-LABEL='gui/'+str(os.getuid())+'/ai.wechat.bridge'
+# Fixed names of the two managed copies (#151). Copy 1 keeps its original names.
+COPIES={'1':('ai.wechat.bridge','com.tencent.xinWeChat419WechatUse','wechat-bridge'),
+        '2':('ai.wechat.bridge.2','com.tencent.xinWeChat419WechatUse2','wechat-bridge-2')}
+# None until a second copy is configured: then nothing below looks at a neighbour.
+COPY='1';SCOPE=None
+SERVICE,BUNDLE,LOG=COPIES[COPY]
+LABEL='gui/'+str(os.getuid())+'/'+SERVICE
 END=time.monotonic()+600
 CHANGED=False
 
@@ -77,8 +85,68 @@ def process_rows():
         rows[pid]=(ppid,fields[8],' '.join(fields[2:7]))
     require(0<len(rows)<=8192,'service process inventory budget');return rows
 
-def service_record():
-    p=run(['/bin/launchctl','print',LABEL],False)
+def select(copy,scoped):
+    global COPY,SCOPE,SERVICE,BUNDLE,LOG,LABEL,END,CHANGED
+    COPY=copy;SCOPE=copy if scoped else None;lib['ACCOUNT_SCOPE']=SCOPE
+    SERVICE,BUNDLE,LOG=COPIES[copy];LABEL='gui/'+str(os.getuid())+'/'+SERVICE
+    END=time.monotonic()+600;CHANGED=False
+
+def second_configured():
+    if (HOME/'Library/LaunchAgents'/(COPIES['2'][0]+'.plist')).exists():return True
+    path=STATE/'managed-instances.json'
+    if not path.exists():return False
+    value=json.loads(read(path,65536))
+    return type(value)is list and any(type(v)is dict and v.get('bundle_id')==COPIES['2'][1] for v in value)
+
+def daemon_base(bundle):
+    return Path('/private/tmp')/('wechatd-'+str(os.getuid())+'-'+bundle.replace('.','_'))
+
+def trusted_bridge(path):
+    if path.name!='wechat-bridge' or path.parent.parent!=SDK/'versions':return False
+    try:lib['load_package'](path.parent);return True
+    except (OSError,ValueError,RuntimeError):return False
+
+def other_copy():
+    return None if SCOPE is None else COPIES['2' if COPY=='1' else '1']
+
+def neighbour(rows):
+    # The other copy's own background: its registered service, a detached daemon
+    # named by its PID file, and an idle reader of its container. All must be an
+    # authenticated SDK. They are left running, never signalled or waited for.
+    other=other_copy();roots={}
+    if other is None:return roots
+    record=service_record('gui/'+str(os.getuid())+'/'+other[0])
+    if record and int(record['pid']) in rows:
+        pid=int(record['pid']);require(trusted_bridge(Path(rows[pid][1])),'other background is not an authenticated SDK')
+        roots[pid]=rows[pid]
+    pidfile=Path(str(daemon_base(other[1]))+'.pid')
+    named=read(pidfile,64).decode().strip() if pidfile.exists() else ''
+    for pid,row in rows.items():
+        if row[0]!=1:continue
+        name=Path(row[1]).name
+        if name=='wechatd' and named==str(pid) or name=='wechat-snapshot-validator' and reads_container(pid,other[1]):
+            if trusted_bridge(Path(row[1]).parent/'wechat-bridge'):roots[pid]=row
+    return roots
+
+def reads_container(pid,bundle):
+    p=run(['/usr/sbin/lsof','-a','-p',str(pid),'-Fn'],False)
+    marker='/Library/Containers/'+bundle+'/'
+    return any(line.startswith('n') and marker in line for line in p.stdout.decode('utf8','replace').splitlines())
+
+def belongs(rows,pid,roots):
+    # Same process epoch as authenticated, or a live descendant of it.
+    for _ in range(64):
+        row=rows.get(pid)
+        if row is None:return False
+        if pid in roots:return row[1:]==roots[pid][1:]
+        pid=row[0]
+    return False
+
+def own_rows(rows,roots):
+    return {pid:row for pid,row in rows.items() if not belongs(rows,pid,roots)} if roots else rows
+
+def service_record(label=None):
+    p=run(['/bin/launchctl','print',label or LABEL],False)
     if p.returncode!=0:return None
     text=p.stdout.decode('utf8');fields={}
     for key in ['program','pid']:
@@ -182,7 +250,7 @@ def orphan_identity(rows,bridge):
         elif field.startswith(b'n') and os.fsdecode(field[1:])==str(binary):
             require((inode,device)==(m.st_ino,m.st_dev),'orphan loaded text replaced');matched+=1
     require(matched==1,'orphan loaded text unavailable')
-    base=Path('/private/tmp')/('wechatd-'+str(os.getuid())+'-com_tencent_xinWeChat419WechatUse')
+    base=daemon_base(BUNDLE)
     pidfile=Path(str(base)+'.pid');sock=Path(str(base)+'.sock')
     require(read(pidfile,64).decode().strip()==str(pid),'orphan PID file mismatch')
     sm=sock.lstat()
@@ -301,17 +369,18 @@ def owner_verifiers(active):
 def accounts():
     if not STATE.exists():return []
     lib['private_directory'](STATE);children=list(STATE.iterdir());require(len(children)<=4096,'service account budget')
-    candidates=[STATE]+[p for p in children if p.is_dir() and not p.is_symlink()]
+    candidates=lib['scoped_accounts'](STATE,[p for p in children if not p.is_symlink()])
     return [p for p in candidates if any((p/name).exists() for name in ['config.json','qt-navigation.lock',*lib['REGISTRIES']])]
 
 @contextlib.contextmanager
 def ownership_guard(active,allowed,names,allow_running_app=False):
+    near=neighbour(process_rows()) if SCOPE else {}
     def quiet():
         live=process_rows();watched=set(names)|{'wechat-use','debugserver'}
         for pid,(parent,path,epoch) in live.items():
             name=Path(path).name.strip('()')
             if name in watched or name.startswith('lldb'):
-                require(pid in allowed and live[pid]==allowed[pid],'SDK owner/debugger activity prevents repair')
+                require(pid in allowed and live[pid]==allowed[pid] or near and belongs(live,pid,near),'SDK owner/debugger activity prevents repair')
     # Match exact process identities, never whitelist a process name or kill it.
     # Idle warm LLDB send hosts are asked (never signalled) to exit first.
     lib['retire_warm_lldb_hosts']()
@@ -475,6 +544,7 @@ def repair(operation="repair"):
     state=lib['read_state'](SDK)
     if not state or not state.get('current'):
         require(operation=='pause','active atomic SDK required')
+        if COPY=='2':return {'schema':'wechat-use/setup-service-result/v1','status':'service_stopped','changed':False,'permissions_verified':False,'data_verified':False}
         return legacy_pause()
     activation=read(SDK/'activation.json',4096)
     generation=state['current'];require(re.fullmatch(r'g-[a-f0-9]{40}-[a-f0-9]{16}',generation),'active SDK identity')
@@ -483,32 +553,29 @@ def repair(operation="repair"):
     require(manifest['sdkAbi']=='wechat-use/native-context/v1','service SDK ABI differs')
     helper_version='@WECHAT_SETUP_VERSION_RUNTIME@'
     bridge=active/'wechat-bridge'
-    destination=HOME/'Library/LaunchAgents/ai.wechat.bridge.plist'
+    destination=HOME/'Library/LaunchAgents'/(SERVICE+'.plist')
     parent=destination.parent
     lib['private_directory'](parent)
     before=read(destination) if destination.exists() else None
     record=service_record();rows=process_rows();allowed={}
+    near=neighbour(rows);rows=own_rows(rows,near)
     lib['private_directory'](STATE,create=True)
     programs={str(HOME/'.local/bin/wechat-bridge'),str(SDK/'bin/wechat-bridge'),str(bridge)}
-    def trusted_bridge(path):
-        if path.name!='wechat-bridge' or path.parent.parent!=SDK/'versions':return False
-        try:lib['load_package'](path.parent);return True
-        except (OSError,ValueError,RuntimeError):return False
     # Only a known SDK launcher may be replaced. Existing command arguments and
     # non-secret environment settings are retained; the primary is never bound.
     if before:
         config=plistlib.loads(before)
-        argv=config.get('ProgramArguments');require(config.get('Label')=='ai.wechat.bridge' and type(argv)is list and 1<=len(argv)<=16 and all(type(v)is str for v in argv),'service plist domain')
+        argv=config.get('ProgramArguments');require(config.get('Label')==SERVICE and type(argv)is list and 1<=len(argv)<=16 and all(type(v)is str for v in argv),'service plist domain')
         old=Path(argv[0]);require(str(old) in programs or trusted_bridge(old),'foreign service program')
         if old.name=='wechat-bridge' and old.parent in (HOME/'.local/bin',SDK/'bin'):
             route=read(old,65536)
             require(route==lib['launcher'](SDK,'wechat-bridge') or lib['route_hashes'](SDK).get(str(old))==hashlib.sha256(route).hexdigest(),'service launcher differs from SDK producer')
     else:
-        config={'Label':'ai.wechat.bridge','ProgramArguments':[str(bridge)],'RunAtLoad':True,'KeepAlive':True,'ThrottleInterval':10,
-          'StandardOutPath':str(STATE/'wechat-bridge.log'),'StandardErrorPath':str(STATE/'wechat-bridge.err.log')}
+        config={'Label':SERVICE,'ProgramArguments':[str(bridge)],'RunAtLoad':True,'KeepAlive':True,'ThrottleInterval':10,
+          'StandardOutPath':str(STATE/(LOG+'.log')),'StandardErrorPath':str(STATE/(LOG+'.err.log'))}
     env=config.get('EnvironmentVariables',{})
     require(type(env)is dict and set(env)<=set(['HOME','PATH','RUST_LOG','WECHAT_TARGET_BUNDLE_ID','DEVELOPER_DIR']),'service environment not recognized')
-    require(env.get('HOME',str(HOME))==str(HOME) and env.get('WECHAT_TARGET_BUNDLE_ID','com.tencent.xinWeChat419WechatUse')=='com.tencent.xinWeChat419WechatUse','service account selection mismatch')
+    require(env.get('HOME',str(HOME))==str(HOME) and env.get('WECHAT_TARGET_BUNDLE_ID',BUNDLE)==BUNDLE,'service account selection mismatch')
     if 'DEVELOPER_DIR' in env:
         developer=Path(env['DEVELOPER_DIR']);require(developer.is_absolute() and (str(developer).endswith('.app/Contents/Developer') or developer==Path('/Library/Developer/CommandLineTools')),'developer tools path shape')
         require(developer.resolve()==developer and developer.is_dir(),'developer tools alias')
@@ -534,7 +601,7 @@ def repair(operation="repair"):
     parent_pid=os.getppid()
     allowed.update(setup_callers(active,rows,parent_pid))
     config['ProgramArguments'][0]=str(bridge)
-    config['EnvironmentVariables']={**env,'HOME':str(HOME),'WECHAT_TARGET_BUNDLE_ID':'com.tencent.xinWeChat419WechatUse'}
+    config['EnvironmentVariables']={**env,'HOME':str(HOME),'WECHAT_TARGET_BUNDLE_ID':BUNDLE}
     # launchd lowers the priority of a plain agent and of all its children. On a
     # busy Mac that alone kept a send from reaching WeChat before its deadline.
     config.setdefault('ProcessType','Interactive')
@@ -547,7 +614,7 @@ def repair(operation="repair"):
         # Locks, all original-owner closures, SDK bytes and no debugger/App
         # interference have been proved by ownership_guard before any signal.
         if orphan:
-            require(orphan_identity(process_rows(),Path(orphan[1][1]).parent/'wechat-bridge')==orphan,'orphan identity changed under lock')
+            require(orphan_identity(own_rows(process_rows(),near),Path(orphan[1][1]).parent/'wechat-bridge')==orphan,'orphan identity changed under lock')
         if record:
             require(service_record()==record,'service changed before stop')
             CHANGED=True
@@ -581,6 +648,24 @@ def repair(operation="repair"):
             remaining();time.sleep(.05)
     return {'schema':'wechat-use/setup-service-result/v1','status':'service_started','changed':changed,'permissions_verified':False,'data_verified':False}
 
+def up_to_date():
+    # The second background already runs the selected SDK: leave it alone.
+    state=lib['read_state'](SDK);record=service_record()
+    return bool(record and state and state.get('current') and int(record['pid']) in process_rows()
+        and record['program']==str(SDK/'versions'/state['current']/'wechat-bridge'))
+
+def operate(operation,copy=None):
+    second=second_configured()
+    require(copy!='2' or second,'second managed WeChat is not configured')
+    if not second:
+        select('1',False);return repair(operation)
+    results=[]
+    for each in ([copy] if copy else ['1','2']):
+        select(each,True)
+        if copy is None and each=='2' and operation=='repair' and up_to_date():continue
+        results.append(repair(operation))
+    return {**results[0],'changed':any(r['changed'] for r in results)}
+
 RESTORED=False
 def restore_after_failure():
     # A repair that already stopped the bridge must not leave the tool without
@@ -588,7 +673,7 @@ def restore_after_failure():
     # or the completed rewrite); never signal processes. Own short budget: the
     # repair deadline may be what failed.
     global RESTORED
-    destination=HOME/'Library/LaunchAgents/ai.wechat.bridge.plist'
+    destination=HOME/'Library/LaunchAgents'/(SERVICE+'.plist')
     environment={'HOME':str(HOME),'LC_ALL':'C','PATH':'/usr/bin:/bin:/usr/sbin:/sbin'}
     def loaded():
         return subprocess.run(['/bin/launchctl','print',LABEL],stdin=subprocess.DEVNULL,capture_output=True,timeout=10,env=environment).returncode==0
@@ -601,7 +686,7 @@ def restore_after_failure():
 if __name__=='__main__':
     try:
         with installation_guard():
-            try:print(json.dumps(repair(sys.argv[1])))
+            try:print(json.dumps(operate(*sys.argv[1:])))
             except Exception:
                 if sys.argv[1]=='repair' and CHANGED:restore_after_failure()
                 raise
