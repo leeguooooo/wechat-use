@@ -535,6 +535,9 @@ def repair(operation="repair"):
     allowed.update(setup_callers(active,rows,parent_pid))
     config['ProgramArguments'][0]=str(bridge)
     config['EnvironmentVariables']={**env,'HOME':str(HOME),'WECHAT_TARGET_BUNDLE_ID':'com.tencent.xinWeChat419WechatUse'}
+    # launchd lowers the priority of a plain agent and of all its children. On a
+    # busy Mac that alone kept a send from reaching WeChat before its deadline.
+    config.setdefault('ProcessType','Interactive')
     changed=False
     # Repair may proceed beside a managed WeChat that provably started after
     # every retained record; pause keeps the strict stopped-App rule.
