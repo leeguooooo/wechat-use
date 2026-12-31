@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v1.19.58
+
+朋友圈可以带图片了，读取聊天和联系人更方便程序使用。
+- `wechat-use sns-post --image a.jpg --visible-to self`：发图片朋友圈，最多 9 张，可以不写文字。
+- `wechat-use chat-counts --all --json`：一次数完所有私聊和群聊了几天、多少条、谁说得多，不返回聊天内容。
+- `wechat-use contacts --wxid <编号> --details --json`：看标签、怎么加的、什么时候加的、共同群。
+- `history --json` 会说明这次有没有读全；读取失败时给出错误码、影响范围和能不能重试。
+
 ## v1.19.57
 
 朋友圈可以回复评论，也可以发文字了。
