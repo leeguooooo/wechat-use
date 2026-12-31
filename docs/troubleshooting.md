@@ -78,7 +78,7 @@ wechat-use send '正文' --wxid <聊天 id> --quote <server_id_str>
 ```
 
 - `--mention` 可以重复写，用来 @ 多个人。成员 wxid 取自 `history --json` 里的 `sender_wxid`。正文不用自己写 @，手写的 @ 不会提醒对方。
-- `--quote` 填被引用消息的 `server_id_str`，同样取自 `history --json`。只能引用文字消息，不支持图片和文件。
+- `--quote` 填被引用消息的 `server_id_str`，同样取自 `history --json`。1.19.54 起可以引用图片、文件、链接、对方的引用回复等消息；旧消息会自动加载，不用先翻到。1.19.53 只能引用已加载的文字消息。系统提示、撤回的消息、红包和转账不能引用。
 - `--dry-run` 不核对成员和被引用的消息，真正发送时才核对。
 
 下面几种情况都没有发出去：
@@ -86,8 +86,8 @@ wechat-use send '正文' --wxid <聊天 id> --quote <server_id_str>
 | reason | 怎么办 |
 |--------|--------|
 | `mention_membership_refused` | 对方不在这个群里，核对成员 wxid |
-| `quote_not_loaded` | 消息还没加载或太早。较新的稍后再试，太早的先在专用微信里翻到它 |
-| `quote_unavailable` | 不是这个聊天里的文字消息，核对编号 |
+| `quote_not_loaded` | 微信没能加载出这条消息，稍后再试。1.19.53 不会自动加载旧消息，请先升级 |
+| `quote_unavailable` | 消息不在这个聊天里，或者是不能引用的类型。核对编号 |
 | `compose_lookup_unavailable` | 暂时读不到成员或原消息，稍后再试 |
 | `existing_draft` | 输入框里有没发的内容，处理掉再发。看着是空的也可能有空格或换行 |
 
