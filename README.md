@@ -143,6 +143,8 @@ wechat-use listen --wxid filehelper
 wechat-use listen --on-message ./reply.sh
 
 # 朋友圈、语音
+wechat-use sns-comment <朋友圈编号> --reply-to <评论编号> --text "谢谢" --json   # 只能回复自己朋友圈下的评论
+wechat-use sns-post --text "新年快乐" --visible-to self --json                  # 只能发文字，public 公开，self 仅自己可见
 wechat-use sns-feed --refresh -n 20 --json     # 首次使用由设置窗口引导授权
 wechat-use audio setup                         # 一次性装好本地语音转写，之后 history 里语音直接显示文字
 

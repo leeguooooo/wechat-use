@@ -3,13 +3,13 @@ name: wechat-use
 description: "Use WeChat on macOS Apple Silicon or Windows x64: query sessions, contacts and history, listen for messages, and send authorized text. Select the host-specific backend first. Windows has a standalone experimental CLI/MCP package with no system Python requirement; macOS uses the managed WeChat 4.1.9 clone and supports HTTP Bridge/Wechaty."
 metadata:
   author: leeguooooo
-  version: "1.19.56"
+  version: "1.19.57"
   platform: macOS-arm64, Windows-x64-experimental
 ---
 
 # WechatUse — select the host platform first
 
-This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.56 is metadata; the runtime releases are independently versioned (macOS v1.19.56, Windows windows-v0.1.0).
+This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.57 is metadata; the runtime releases are independently versioned (macOS v1.19.57, Windows windows-v0.1.0).
 
 macOS v1.19.7 fixes custom icon changes with retained older task records. Close the dedicated WeChat normally before changing or restoring its icon; specific refusal reasons are preserved.
 
@@ -142,6 +142,13 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/wechat-use/main/install.
 - MCP 的 `wechat_get_history` 目前不会自动转写，也没有独立语音转写工具。遇到语音占位时，使用 CLI `history`，或取准确的消息 `server_id` 后运行 `wechat-use audio transcribe <server_id> --json --include-transcript`。消息 ID 保持十进制字符串，不经 JS Number 转换。
 - 独立 `audio transcribe --json` 默认隐藏正文；AI 需要理解内容时必须加 `--include-transcript`。转写文字属于私聊内容，不复制到公开诊断、日志或公告。
 - 缺少模型或依赖时，运行 `wechat-use audio setup` 完成一次性准备。仅转写当前账号本机可用的语音；未下载、未缓存或读取失败时说明状态，不猜内容，不发送测试消息，也不自动重试未知操作。
+
+## 朋友圈回复和发布（macOS 1.19.57）
+
+- `wechat-use sns-comment <朋友圈编号> --reply-to <评论编号> --text "…" --request-id <编号> --json`：只能回复用户自己朋友圈下别人的评论。编号取自 `sns-notifications` 或 `sns-feed`。
+- `wechat-use sns-post --text "…" --visible-to public|self --request-id <编号> --json`：只能发文字。没说谁能看到就先问用户，不要自己选公开。
+- 对方会收到提醒，发之前要有用户对这条内容的同意。
+- `state` 是 `sent`、`not_sent` 或 `unknown`。`unknown` 时不要换编号重发，用同一个编号再运行一次只查结果。
 
 ## 朋友圈读取（macOS 1.19.10）
 

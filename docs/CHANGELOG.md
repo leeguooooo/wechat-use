@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v1.19.57
+
+朋友圈可以回复评论，也可以发文字了。
+- `wechat-use sns-comment <朋友圈编号> --reply-to <评论编号> --text "…"`：回复自己朋友圈下别人的评论。不能评论别人的朋友圈。
+- `wechat-use sns-post --text "…" --visible-to self`：发一条文字朋友圈，还不能带图片。必须写明谁能看到：`public` 公开，`self` 仅自己可见。
+- 结果分已发出、没发出、不确定三种。不确定的不会自动重发，用同一个 `--request-id` 再运行一次可以查结果。
+
 ## v1.19.56
 
 - `sns-notifications --json` 每条补上 `comment_id`、`reply_to_comment_id`、`reply_to_wxid` 和 `post_author_wxid`。

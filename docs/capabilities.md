@@ -46,7 +46,8 @@
 | display_name 解析（群名/备注/昵称） | ✅ v1.13.8/9 | `sessions` / `unread` / `contacts` / `history` | 自动把 `xxxx@chatroom` 映射成群名；history 同时给出 `chat_display_name`（agent 直接看懂） |
 | 4.1.9 适配 | ✅ v1.13.7 | `wechat-use init` | 跟上 WeChat 4.1.9 本地存储变化；查询命令全部复活 |
 | 导出（Markdown / JSON） | ✅ v1.2 | `wechat-use export <chat>` | |
-| 朋友圈读取与刷新 | ✅ v1.19.10 | `sns-feed --refresh`、`sns-search` | 账号绑定的私有快照；通过专用微信请求刷新，首次授权或手动确认由工具窗口引导。支持照片、视频读取；不支持发布、点赞、评论，不保证服务器回执与远端历史完整 |
+| 朋友圈读取与刷新 | ✅ v1.19.10 | `sns-feed --refresh`、`sns-search` | 账号绑定的私有快照；通过专用微信请求刷新，首次授权或手动确认由工具窗口引导。支持照片、视频读取；不保证服务器回执与远端历史完整 |
+| 朋友圈回复与发布 | ✅ v1.19.57 | `sns-comment`、`sns-post` | 只能回复自己朋友圈下别人的评论；只能发文字，公开或仅自己可见。不支持带图片、点赞、评论别人的朋友圈 |
 | `wechat-use doctor --paths` | ✅ v1.14.0 | `wechat-use doctor --paths [--json]` | DB root + 3.x/4.x 路径 + WeChat 进程 + TCC 状态一行看完 |
 | `wechat-use doctor --image` | ✅ v1.14.1/2 | `wechat-use doctor --image [--json]` | 图片解密路径自检,避免假绿 |
 | `wechat-use init --literal-scan` | ✅ v1.14.0 | `wechat-use init --literal-scan` | 版本无关 fallback (WeChat 大版本升级 适配完成前临时跑) |
