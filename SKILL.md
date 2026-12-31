@@ -3,13 +3,13 @@ name: wechat-use
 description: "Use WeChat on macOS Apple Silicon or Windows x64: query sessions, contacts and history, listen for messages, and send authorized text. Select the host-specific backend first. Windows has a standalone experimental CLI/MCP package with no system Python requirement; macOS uses the managed WeChat 4.1.9 clone and supports HTTP Bridge/Wechaty."
 metadata:
   author: leeguooooo
-  version: "1.19.52"
+  version: "1.19.53"
   platform: macOS-arm64, Windows-x64-experimental
 ---
 
 # WechatUse — select the host platform first
 
-This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.52 is metadata; the runtime releases are independently versioned (macOS v1.19.52, Windows windows-v0.1.0).
+This skill supports **macOS Apple Silicon and experimental Windows x64**. Never tell a Windows user that WechatUse has no Windows version. Plugin/skill version 1.19.53 is metadata; the runtime releases are independently versioned (macOS v1.19.53, Windows windows-v0.1.0).
 
 macOS v1.19.7 fixes custom icon changes with retained older task records. Close the dedicated WeChat normally before changing or restoring its icon; specific refusal reasons are preserved.
 
@@ -103,7 +103,7 @@ macOS 1.19.15 遇到小幅签发时间差时，会短暂等待并完整复核同
 
 `history` 返回 `wechat_ui_timeout` 或 `wechat_progress_unconfirmed` 时，不能确认专用微信还在更新。保留原进度，不要当成没有新消息，也不要重发消息，按 [故障说明](docs/troubleshooting.md#专用微信没有响应) 处理。
 
-遇到 `wechat_paused_after_send` 时停止发送，按 [故障说明](docs/troubleshooting.md#发送中断后微信卡住) 恢复，不要重放原请求。取图遇到 `image_snapshot_busy` 时按 `retry_after_ms` 等待后再试。macOS 公开版不支持真正的群成员提醒，`--dry-run --mention` 也会拒绝，不得改成普通文字代发。
+遇到 `wechat_paused_after_send` 时停止发送，按 [故障说明](docs/troubleshooting.md#发送中断后微信卡住) 恢复，不要重放原请求。取图遇到 `image_snapshot_busy` 时按 `retry_after_ms` 等待后再试。macOS 1.19.53 起可以在群里真正 @ 成员，也可以引用回复，用法和拒绝原因见 [@ 成员和引用回复](docs/troubleshooting.md#群成员提醒和引用回复)。参数被拒绝时不要去掉参数改成普通文字代发。
 
 `doctor` 的 `read_pending` 表示快照正在更新或等待读取锁，读取暂未就绪。稍后复查；不要因此重新初始化、重启微信或发送测试消息。真实采集、校验或权限失败仍按故障诊断处理。
 

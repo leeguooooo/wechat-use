@@ -68,9 +68,30 @@ v1.18.4 的托管 4.1.9 路径按消息所在数据库核对账号身份，不�
 wechat-use send-receipt --request-id <原 request_id> --expected-account <账号> --json
 ```
 
-### 群成员提醒
+### 群成员提醒和引用回复
 
-macOS 公开版 1.19.49 不支持真正的群成员提醒。该版本的 `send --dry-run --mention` 可能只解析了收件人就返回成功，不能据此判断能否提醒成员。收到 `native_mentions_unsupported` 或 `send_error.code=mentions_unsupported` 时停止，不要自动去掉参数再发。
+macOS 1.19.53 起支持，更早的版本请先升级：
+
+```bash
+wechat-use send '正文' --wxid <群 id> --mention <成员 wxid>
+wechat-use send '正文' --wxid <聊天 id> --quote <server_id_str>
+```
+
+- `--mention` 可以重复写，用来 @ 多个人。成员 wxid 取自 `history --json` 里的 `sender_wxid`。正文不用自己写 @，手写的 @ 不会提醒对方。
+- `--quote` 填被引用消息的 `server_id_str`，同样取自 `history --json`。只能引用文字消息，不支持图片和文件。
+- `--dry-run` 不核对成员和被引用的消息，真正发送时才核对。
+
+下面几种情况都没有发出去：
+
+| reason | 怎么办 |
+|--------|--------|
+| `mention_membership_refused` | 对方不在这个群里，核对成员 wxid |
+| `quote_not_loaded` | 消息还没加载或太早。较新的稍后再试，太早的先在专用微信里翻到它 |
+| `quote_unavailable` | 不是这个聊天里的文字消息，核对编号 |
+| `compose_lookup_unavailable` | 暂时读不到成员或原消息，稍后再试 |
+| `existing_draft` | 输入框里有没发的内容，处理掉再发。看着是空的也可能有空格或换行 |
+
+收到 `native_mentions_unsupported` 或 `send_error.code=mentions_unsupported` 时，不要自动去掉参数再发。
 
 ### 取图排队
 
